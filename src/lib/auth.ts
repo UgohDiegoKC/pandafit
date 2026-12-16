@@ -51,8 +51,8 @@ async function readToken() {
   return auth?.startsWith("Bearer ") ? auth.slice(7) : undefined;
 }
 
-export async function getUserId(): Promise<string | null> {
-  const token = await readToken();
+/** Returns the user id in a valid token, or null. */
+export async function verifyToken(token: string | undefined): Promise<string | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
@@ -61,6 +61,12 @@ export async function getUserId(): Promise<string | null> {
     return null;
   }
 }
+
+export async function getUserId(): Promise<string | null> {
+  return verifyToken(await readToken());
+}
+
+export const TOKEN_TTL_SEC = MAX_AGE_SEC;
 
 export async function getCurrentUser() {
   const id = await getUserId();

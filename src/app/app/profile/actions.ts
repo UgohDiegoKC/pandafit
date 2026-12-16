@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { endSession, requireUser, verifyPassword } from "@/lib/auth";
+import { endSession, requireUser } from "@/lib/auth";
+import { deleteAccount as removeAccount } from "@/lib/services/account";
+import { InputError } from "@/lib/services/errors";
 import { getPrefs } from "@/lib/notify/service";
 import { hhmmToMin, isValidTimeZone } from "@/lib/tz";
 import { track } from "@/lib/analytics";
@@ -51,9 +53,12 @@ export type DeleteState = { error?: string } | undefined;
 export async function deleteAccount(_: DeleteState, form: FormData): Promise<DeleteState> {
   const user = await requireUser({ allowUnonboarded: true });
   if (form.get("confirm") !== "DELETE") return { error: 'Type DELETE to confirm.' };
-  if (!(await verifyPassword(String(form.get("password") ?? ""), user.passwordHash))) return { error: "Password is incorrect." };
-  await db.delete(schema.users).where(eq(schema.users.id, user.id));
-  await track("account_deleted", null);
+  try {
+    await removeAccount(user, String(form.get("password") ?? ""));
+  } catch (e) {
+    if (e instanceof InputError) return { error: e.message };
+    throw e;
+  }
   await endSession();
   redirect("/?deleted=1");
 }

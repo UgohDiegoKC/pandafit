@@ -1,6 +1,8 @@
 # PandaFit 🐼💛
 
-AI-powered gym coach. **Phase 1 of the PandaFit App Development Board: the responsive web app + the shared backend API** that the iOS (Phase 2) and Android (Phase 3) apps will call.
+AI-powered gym coach. This repo holds the **backend** (Next.js: API, AI plans, reminders, coach and admin consoles, plus the original web app) and the **native app** in [`mobile/`](mobile/README.md) (Expo / React Native).
+
+Roadmap: Phase 1 iOS app · Phase 2 Apple Watch app · Phase 3 Android app. The apps call the `/api/v1` JSON API (`src/app/api/v1`, Bearer token auth).
 
 Sign up → answer a short questionnaire → an AI coach builds a weekly plan (validated, safety-checked, with a template fallback) → log sets with rest timers → track PRs, streaks, breaks and history. Pro members book weekly or bi-weekly coach check-ins. Gym-day, break-ending and check-in reminders go out by browser push and email, respecting quiet hours. Yellow-on-black, dark-first, with a Light/Dark/System switch saved to the account.
 
@@ -61,12 +63,14 @@ src/
     onboarding/        5-step questionnaire, plan-generation progress screen
     app/               signed-in app: home, plan, day editor, workout logger,
                        summary, exercise detail, progress & breaks, profile, nutrition
-    api/               shared backend: plan/generate, sessions/[id], me/export, push/subscribe, cron/reminders, health
+    api/               backend routes: v1/* (the native apps' JSON API), plan/generate, sessions/[id], me/export, push/subscribe, cron/reminders, health
     coach/             coach availability manager (role: coach/admin)
     admin/             users, Pro switch, roles, funnel, notifications, email outbox (role: admin)
   components/          theme switch, nav, heatmap, UI primitives
   db/                  schema.ts (data model) + client
   lib/
+    services/          account, profile, workouts, breaks: shared by web server actions and /api/v1
+    api/http.ts        Bearer auth + JSON error helpers for /api/v1
     catalog.ts         standard-gym exercise catalog (the only exercises the AI may use)
     plan/              ai.ts · safety.ts · fallback.ts · service.ts · types.ts
     progress.ts        streaks, PR detection, activity grid (pure, tested)
