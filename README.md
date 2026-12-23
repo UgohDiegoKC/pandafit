@@ -41,7 +41,7 @@ Reminders are sent by a job that runs every 5 minutes in production (a scheduled
 | `npm run figures:sheet`               | Render every exercise illustration to `reports/figure-sheet.html` for review                                                       |
 | `npm run lint` / `typecheck`        | ESLint / TypeScript                                                                                                                  |
 | `npm run db:push`                     | Apply `src/db/schema.ts` to the database                                                                                           |
-| `npm run db:seed`                     | (Re)create the demo account                                                                                                          |
+| `npm run db:seed`                     | (Re)create the demo accounts. Local databases only                                                                                                          |
 
 > On Windows, run the commands in PowerShell or Git Bash from this folder. Node 20.9+ (22 recommended).
 
