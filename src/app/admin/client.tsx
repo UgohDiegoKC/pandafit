@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { runRemindersNow, setPro, setRole } from "./actions";
+import { runRemindersNow, setCoachingAddOn, setPro, setRole } from "./actions";
 
 export function ProToggle({ userId, isPro, label }: { userId: string; isPro: boolean; label: string }) {
   const [pending, start] = useTransition();
@@ -9,6 +9,16 @@ export function ProToggle({ userId, isPro, label }: { userId: string; isPro: boo
     <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" defaultChecked={isPro} disabled={pending} aria-label={`Pro for ${label}`} onChange={(e) => start(() => setPro(userId, e.target.checked))} className="size-4 accent-[var(--accent)]" />
       Pro
+    </label>
+  );
+}
+
+export function CoachingToggle({ userId, enabled, label }: { userId: string; enabled: boolean; label: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" defaultChecked={enabled} disabled={pending} aria-label={`Coaching for ${label}`} onChange={(e) => start(() => setCoachingAddOn(userId, e.target.checked))} className="size-4 accent-[var(--accent)]" />
+      Coaching
     </label>
   );
 }

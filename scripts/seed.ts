@@ -23,6 +23,8 @@ async function main() {
   }).returning();
   await db.insert(schema.notificationPrefs).values({ userId: user.id, timezone: "Africa/Lagos" });
 
+  await db.insert(schema.coachingMembers).values({ userId: user.id });
+
   // A coach with weekday-evening availability for the next 4 weeks.
   const [coach] = await db.insert(schema.users).values({
     email: COACH, name: "Amaka Coach", passwordHash: await hashPassword("pandafit123"), role: "coach",
@@ -74,7 +76,7 @@ async function main() {
       }
     }
   }
-  console.log(`Seeded ${EMAIL} (admin + Pro) and ${COACH} (coach) — password: pandafit123`);
+  console.log(`Seeded ${EMAIL} (admin + Pro + coaching) and ${COACH} (coach) — password: pandafit123`);
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { BookingError, bookSeries, cancelBooking, createSlots, deleteSlot, openSlots, rescheduleBooking, setSlotBlocked } from "@/lib/coach";
+import { BookingError, bookSeries, cancelBooking, createSlots, deleteSlot, openSlots, myBookings, rescheduleBooking, setCoaching, setSlotBlocked } from "@/lib/coach";
 import { makeUser, resetDb } from "./helpers";
 
 const now = new Date("2026-11-23T08:00:00Z");
@@ -12,8 +12,9 @@ describe("coach booking (integration)", () => {
   beforeEach(async () => {
     await resetDb();
     coach = await makeUser({ role: "coach" });
-    member = await makeUser({ isPro: true });
-    other = await makeUser({ isPro: true });
+    member = await makeUser();
+    other = await makeUser();
+    for (const id of [member, other]) await setCoaching(id, true);
   });
 
   const slotAt = async (iso: string) => (await db.query.coachSlots.findFirst({ where: eq(schema.coachSlots.startsAt, new Date(iso)) }))!;
@@ -42,10 +43,31 @@ describe("coach booking (integration)", () => {
     await expect(db.insert(schema.proBookings).values({ userId: other, coachId: coach, slotId: s.id, seriesId: "x", cadence: "weekly" })).rejects.toThrow();
   });
 
-  it("requires Pro", async () => {
-    const free = await makeUser({});
+  it("requires the coaching add-on, and Pro alone does not include it", async () => {
+    const pro = await makeUser({ isPro: true });
     await createSlots({ coachId: coach, date: "2026-11-24", startMin: 18 * 60, durationMin: 30, repeatWeeks: 0, timezone: TZ }, now);
-    await expect(bookSeries(free, (await slotAt("2026-11-24T17:00:00Z")).id, "weekly", TZ, now)).rejects.toThrow(/Pro/);
+    await expect(bookSeries(pro, (await slotAt("2026-11-24T17:00:00Z")).id, "weekly", TZ, now)).rejects.toThrow(/coaching add-on/);
+  });
+
+  it("keeps booked check-ins when coaching is removed: they can be moved or cancelled, but not added to", async () => {
+    for (const startMin of [18 * 60, 19 * 60]) await createSlots({ coachId: coach, date: "2026-11-24", startMin, durationMin: 30, repeatWeeks: 0, timezone: TZ }, now);
+    const a = await slotAt("2026-11-24T17:00:00Z"), b = await slotAt("2026-11-24T18:00:00Z");
+    await bookSeries(member, a.id, "weekly", TZ, now);
+    await setCoaching(member, false);
+
+    await rescheduleBooking(member, (await myBookings(member, now))[0].b.id, b.id, TZ, now);
+    const [moved] = await myBookings(member, now);
+    expect(moved.b.slotId).toBe(b.id);
+    await cancelBooking(member, moved.b.id, "one", TZ, now);
+    await expect(bookSeries(member, a.id, "weekly", TZ, now)).rejects.toThrow(/coaching add-on/);
+  });
+
+  it("won't move a check-in that already happened", async () => {
+    for (const date of ["2026-11-24", "2026-12-01"]) await createSlots({ coachId: coach, date, startMin: 18 * 60, durationMin: 30, repeatWeeks: 0, timezone: TZ }, now);
+    await bookSeries(member, (await slotAt("2026-11-24T17:00:00Z")).id, "biweekly", TZ, now);
+    const [bk] = await myBookings(member, now);
+    const later = new Date("2026-11-25T08:00:00Z");
+    await expect(rescheduleBooking(member, bk.b.id, (await slotAt("2026-12-01T17:00:00Z")).id, TZ, later)).rejects.toThrow(/not found/);
   });
 
   it("enforces minimum notice", async () => {

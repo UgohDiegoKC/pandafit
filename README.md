@@ -4,7 +4,7 @@ AI-powered gym coach. This repo holds the **backend** (Next.js: API, AI plans, r
 
 Roadmap: Phase 1 iOS app · Phase 2 Apple Watch app · Phase 3 Android app. The apps call the `/api/v1` JSON API (`src/app/api/v1`, Bearer token auth).
 
-Sign up → answer a short questionnaire → an AI coach builds a weekly plan (validated, safety-checked, with a template fallback) → log sets with rest timers → track PRs, streaks, breaks and history. Free accounts get 1 AI plan, then templates. Pro members get 10 AI plans a month and book weekly or bi-weekly coach check-ins. Gym-day, break-ending and check-in reminders go out by browser push and email, respecting quiet hours. Yellow-on-black, dark-first, with a Light/Dark/System switch saved to the account.
+Sign up → answer a short questionnaire → an AI coach builds a weekly plan (validated, safety-checked, with a template fallback) → log sets with rest timers → track PRs, streaks, breaks and history. Free accounts get 1 AI plan, then templates. Pro members get 10 AI plans a month. Coaching, a separate add-on, adds weekly or bi-weekly coach check-ins. Gym-day, break-ending and check-in reminders go out by browser push and email, respecting quiet hours. Yellow-on-black, dark-first, with a Light/Dark/System switch saved to the account.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run dev                       # http://localhost:3000
 
 Demo logins (password `pandafit123` for both):
 
-- `demo@pandafit.app`: member with six weeks of history, **Pro** and **admin** (can open `/admin`)
+- `demo@pandafit.app`: member with six weeks of history, **Pro**, **coaching** and **admin** (can open `/admin`)
 - `coach@pandafit.app`: coach with four weeks of evening availability (can open `/coach`)
 
 Everything works with no third-party keys:
@@ -65,7 +65,7 @@ src/
                        summary, exercise detail, progress & breaks, profile, nutrition
     api/               backend routes: v1/* (the native apps' JSON API), plan/generate, sessions/[id], me/export, push/subscribe, cron/reminders, health
     coach/             coach availability manager (role: coach/admin)
-    admin/             users, Pro switch, roles, funnel, notifications, email outbox (role: admin)
+    admin/             users, Pro and coaching switches, roles, funnel, notifications, email outbox (role: admin)
   components/          theme switch, nav, heatmap, UI primitives
   db/                  schema.ts (data model) + client
   lib/
