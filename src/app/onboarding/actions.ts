@@ -11,6 +11,7 @@ export async function saveProfile(_: OnboardingState, form: FormData): Promise<O
   const user = await requireUser({ allowUnonboarded: true });
   const raw = {
     ...Object.fromEntries(form),
+    goals: form.getAll("goals"),
     gymDays: form.getAll("gymDays"),
     healthConsent: form.get("healthConsent") === "on",
   };

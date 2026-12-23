@@ -3,7 +3,7 @@
  * or returns output that fails validation — so sign-up never dead-ends.
  */
 import { getExercise } from "../catalog";
-import { GOAL_LABEL, WEEKDAY_LONG, type PlanDraft, type PlanExerciseDraft, type PlannerInput } from "./types";
+import { GOAL_LABEL, WEEKDAY_LONG, type Goal, type PlanDraft, type PlanExerciseDraft, type PlannerInput } from "./types";
 
 type Slot = { slugs: { beginner: string; intermediate: string; advanced?: string }; kind: "main" | "accessory" | "core" | "conditioning" };
 
@@ -99,7 +99,7 @@ const SPLITS: Record<number, string[]> = {
   6: ["push", "pull", "legs", "push", "pull", "legs"],
 };
 
-function prescription(goal: PlannerInput["goal"], kind: Slot["kind"], experience: PlannerInput["experience"]) {
+function prescription(goal: Goal, kind: Slot["kind"], experience: PlannerInput["experience"]) {
   const sets = experience === "beginner" ? 3 : kind === "main" ? 4 : 3;
   if (kind === "core") return { sets: 3, repsMin: 10, repsMax: 15, restSec: 45 };
   if (kind === "conditioning") return { sets: 6, repsMin: 30, repsMax: 30, restSec: 60 };
@@ -124,29 +124,47 @@ const GUIDANCE: Record<Slot["kind"], string> = {
   conditioning: "Reps are seconds of hard effort. Work at a pace you can repeat for every round.",
 };
 
+const isConditioningGoal = (g: Goal) => g === "lose_fat" || g === "endurance";
+const labels = (goals: Goal[]) => goals.map((g) => GOAL_LABEL[g].toLowerCase()).join(", ");
+
+function planGoalName(goals: Goal[]) {
+  const shown = goals.slice(0, 2).map((g) => GOAL_LABEL[g]).join(" + ");
+  return goals.length > 2 ? `${shown} + ${goals.length - 2} more` : shown;
+}
+
 export function generateFallbackPlan(input: PlannerInput): PlanDraft {
   const days = [...new Set(input.gymDays)].sort((a, b) => a - b);
   const split = SPLITS[Math.min(6, Math.max(1, days.length))];
   const level = input.experience;
-  const conditioning = input.goal === "lose_fat" || input.goal === "endurance";
+  // The first goal leads and sets the main lifts. Fat loss and endurance add conditioning; the remaining
+  // goals take turns setting the accessory lifts.
+  const [lead, ...others] = input.goals;
+  const conditioningGoals = input.goals.filter(isConditioningGoal);
+  const conditioning = conditioningGoals.length > 0;
+  const liftingGoals = others.filter((g) => !isConditioningGoal(g));
+  const accessoryGoals = liftingGoals.length ? liftingGoals : others.length ? others : [lead];
+  let accessoryCount = 0;
 
   return {
-    name: `${GOAL_LABEL[input.goal]} · ${days.length}-day plan`,
+    name: `${planGoalName(input.goals)} · ${days.length}-day plan`,
     summary: `A ${days.length}-day ${split[0].startsWith("full") ? "full-body" : split[0].startsWith("upper") ? "upper/lower" : "push/pull/legs"} program built around your ${input.sessionMinutes}-minute sessions.`,
     rationale: [
       `You train on ${days.map((d) => WEEKDAY_LONG[d]).join(", ")}, so each session is a complete workout that fits those days.`,
-      `Rep ranges and rest times are set for your goal (${GOAL_LABEL[input.goal].toLowerCase()}) and ${level} experience.`,
+      others.length
+        ? `Your lead goal (${labels([lead])}) sets the main lifts, and accessory lifts are set for ${labels(accessoryGoals)}, all at ${level} level.`
+        : `Rep ranges and rest times are set for your goal (${labels([lead])}) and ${level} experience.`,
       "Progress by adding a rep or a small amount of weight once you reach the top of the range on every set.",
-      conditioning ? "Short conditioning intervals are added at the end of sessions to support your goal." : "",
+      conditioning ? `Short conditioning intervals are added at the end of sessions to support your goal${conditioningGoals.length > 1 ? "s" : ""} (${labels(conditioningGoals)}).` : "",
     ].filter(Boolean).join(" "),
     days: days.map((weekday, i) => {
       const t = TEMPLATES[split[i % split.length]];
       const exercises: PlanExerciseDraft[] = t.slots.map((slot) => {
         const slug = (level === "advanced" && slot.slugs.advanced) || (level === "beginner" ? slot.slugs.beginner : slot.slugs.intermediate);
-        return { slug, ...prescription(input.goal, slot.kind, level), weightGuidance: GUIDANCE[slot.kind], notes: getExercise(slug)?.cues[0] ?? null };
+        const goal = slot.kind === "accessory" ? accessoryGoals[accessoryCount++ % accessoryGoals.length] : lead;
+        return { slug, ...prescription(goal, slot.kind, level), weightGuidance: GUIDANCE[slot.kind], notes: getExercise(slug)?.cues[0] ?? null };
       });
       if (conditioning) {
-        exercises.push({ slug: i % 2 ? "rower-intervals" : "bike-intervals", ...prescription(input.goal, "conditioning", level), weightGuidance: GUIDANCE.conditioning, notes: null });
+        exercises.push({ slug: i % 2 ? "rower-intervals" : "bike-intervals", ...prescription(lead, "conditioning", level), weightGuidance: GUIDANCE.conditioning, notes: null });
       }
       return { weekday, title: t.title, focus: t.focus, exercises };
     }),

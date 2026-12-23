@@ -6,7 +6,7 @@
 
 ## How plans are made (one paragraph)
 
-New users answer: age (18+ only), sex, height, weight, goal, experience level, gym days, session length, and an optional free-text box for injuries/conditions. An AI model drafts a weekly plan using **only** the 40 exercises in our catalog. The fixed rules below then correct or reject the draft. If the AI fails, a template plan is used and passes through the same rules. Users can edit any day; edits are checked by the same rules too. Users always see "general fitness guidance, not medical advice".
+New users answer: age (18+ only), sex, height, weight, one or more goals, experience level, gym days, session length, and an optional free-text box for injuries/conditions. An AI model drafts a weekly plan using **only** the 40 exercises in our catalog. The fixed rules below then correct or reject the draft. If the AI fails, a template plan is used and passes through the same rules. Users can edit any day; edits are checked by the same rules too. Users always see "general fitness guidance, not medical advice".
 
 ## The rules — please mark each ✅ agree, ✏️ change (say how), or ❌ remove
 

@@ -10,7 +10,7 @@ import type { PlanDraft, PlannerInput, SafePlan } from "./types";
 
 export function profileToPlannerInput(p: typeof schema.profiles.$inferSelect): PlannerInput {
   return {
-    age: p.age, sex: p.sex, weightKg: p.weightKg, heightCm: p.heightCm, goal: p.goal,
+    age: p.age, sex: p.sex, weightKg: p.weightKg, heightCm: p.heightCm, goals: p.goals,
     experience: p.experience, gymDays: p.gymDays, sessionMinutes: p.sessionMinutes, limitations: p.limitations,
   };
 }

@@ -4,7 +4,7 @@ import { generateFallbackPlan } from "@/lib/plan/fallback";
 import { getExercise } from "@/lib/catalog";
 import type { PlanDraft, PlannerInput } from "@/lib/plan/types";
 
-const base: PlannerInput = { age: 30, sex: "male", weightKg: 80, heightCm: 180, goal: "build_muscle", experience: "intermediate", gymDays: [1, 3, 5], sessionMinutes: 60 };
+const base: PlannerInput = { age: 30, sex: "male", weightKg: 80, heightCm: 180, goals: ["build_muscle"], experience: "intermediate", gymDays: [1, 3, 5], sessionMinutes: 60 };
 
 const draft = (exercises: PlanDraft["days"][number]["exercises"], days = [1]): PlanDraft => ({
   name: "Test", summary: "s", rationale: "r",
@@ -65,7 +65,7 @@ describe("generateFallbackPlan", () => {
   it.each(goals.flatMap((g) => levels.flatMap((l) => [1, 2, 3, 4, 5, 6].map((n) => [g, l, n] as const))))(
     "produces a valid, safe plan (%s, %s, %i days)",
     (goal, experience, n) => {
-      const input: PlannerInput = { ...base, goal, experience, gymDays: [0, 1, 2, 3, 4, 5].slice(0, n), sessionMinutes: 45 };
+      const input: PlannerInput = { ...base, goals: [goal], experience, gymDays: [0, 1, 2, 3, 4, 5].slice(0, n), sessionMinutes: 45 };
       const plan = applySafety(generateFallbackPlan(input), input);
       expect(plan.days).toHaveLength(n);
       for (const d of plan.days) {

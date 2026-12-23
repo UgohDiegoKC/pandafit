@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { Download, LogOut } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { fromCm, fromKg } from "@/lib/units";
 import { PageHeader } from "@/components/ui";
 import { signOut } from "../../(auth)/actions";
 import { Questionnaire } from "../../onboarding/questionnaire";
@@ -19,7 +18,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const [profile, prefs] = await Promise.all([db.query.profiles.findFirst({ where: eq(schema.profiles.userId, user.id) }), getPrefs(user.id)]);
   const u = user.unitSystem;
-  const r1 = (n: number) => Math.round(n * 10) / 10;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -55,8 +53,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <p className="mb-5 text-sm text-muted">These answers personalise your plan.</p>
         {profile && (
           <Questionnaire mode="profile" defaults={{
-            age: profile.age, sex: profile.sex, unitSystem: u, weight: r1(fromKg(profile.weightKg, u)), height: r1(fromCm(profile.heightCm, u)),
-            goal: profile.goal, experience: profile.experience, gymDays: profile.gymDays, sessionMinutes: profile.sessionMinutes, limitations: profile.limitations,
+            age: profile.age, sex: profile.sex, unitSystem: u, weightKg: profile.weightKg, heightCm: profile.heightCm,
+            goals: profile.goals, experience: profile.experience, gymDays: profile.gymDays, sessionMinutes: profile.sessionMinutes, limitations: profile.limitations,
           }} />
         )}
       </section>

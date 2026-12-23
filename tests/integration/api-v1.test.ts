@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { resetDb } from "./helpers";
 import * as signUp from "@/app/api/v1/auth/sign-up/route";
@@ -31,7 +31,7 @@ async function call(h: Handler, opts: { token?: string; body?: unknown; params?:
 }
 
 const onboarding = {
-  age: 31, sex: "male", weight: 80, height: 180, unitSystem: "metric", goal: "build_muscle", experience: "beginner",
+  age: 31, sex: "male", weight: 80, height: 180, unitSystem: "metric", goals: ["build_muscle", "lose_fat"], experience: "beginner",
   gymDays: [1, 3, 5], sessionMinutes: 45, healthConsent: true,
 };
 
@@ -95,7 +95,17 @@ describe("mobile API v1 (integration)", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.firstTime).toBe(true);
     expect(saved.body.profile.gymDays).toEqual([1, 3, 5]);
+    expect(saved.body.profile).toMatchObject({ goals: ["build_muscle", "lose_fat"], goal: "build_muscle" });
     expect((await call(plan.GET as Handler, { token })).body).toMatchObject({ plan: null, ai: { tier: "free", limit: 1, remaining: 1, resetsAt: null } });
+  });
+
+  it("still accepts the single goal that older app builds send, and reads profiles saved before multiple goals", async () => {
+    const { token, userId } = await onboardedUser();
+    const old = await call(profile.PUT as Handler, { token, method: "PUT", body: { ...onboarding, goals: undefined, goal: "endurance" } });
+    expect(old.body.profile.goals).toEqual(["endurance"]);
+
+    await db.run(sql`update profiles set goal = 'get_stronger' where user_id = ${userId}`);
+    expect((await call(me.GET as Handler, { token })).body.profile.goals).toEqual(["get_stronger"]);
   });
 
   it("runs the core loop: plan → start → log → complete → progress", async () => {

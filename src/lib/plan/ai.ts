@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { CATALOG } from "../catalog";
 import { GOAL_LABEL, WEEKDAY_LONG, planDraftSchema, type PlanDraft, type PlannerInput } from "./types";
 
-export const PROMPT_VERSION = "plan-v1.2";
+export const PROMPT_VERSION = "plan-v1.3";
 
 export type AiOutcome = "success" | "invalid_output" | "timeout" | "error" | "no_api_key";
 
@@ -33,7 +33,8 @@ Rules you must follow:
 - Weight guidance must be effort-based (e.g. "stop 2 reps short of failure"), never a specific kilogram target.
 - For exercises tagged "timed", reps mean seconds.
 - You are not a doctor. Do not diagnose, and do not give medical or nutritional prescriptions.
-- Explain in the rationale, in plain language, how the user's goal, experience and schedule shaped the plan.`;
+- If the user has several goals, the first one leads: it sets the main lifts, their rep ranges and rest. Serve every other goal through accessory work, conditioning and rest times. Where goals conflict, favour the lead goal and say what was traded off.
+- Explain in the rationale, in plain language, how each of the user's goals, their experience and schedule shaped the plan.`;
 
 function catalogForPrompt() {
   return CATALOG.map(
@@ -41,11 +42,16 @@ function catalogForPrompt() {
   ).join("\n");
 }
 
-function userPrompt(input: PlannerInput) {
+function goalLine(goals: PlannerInput["goals"]) {
+  if (goals.length === 1) return `Goal: ${GOAL_LABEL[goals[0]]}`;
+  return `Goals, in priority order: ${goals.map((g, i) => `${i + 1}. ${GOAL_LABEL[g]}${i === 0 ? " (lead)" : ""}`).join(", ")}`;
+}
+
+export function userPrompt(input: PlannerInput) {
   const days = [...new Set(input.gymDays)].sort((a, b) => a - b);
   return `Design a weekly plan for this user.
 
-Goal: ${GOAL_LABEL[input.goal]}
+${goalLine(input.goals)}
 Experience: ${input.experience}
 Age: ${input.age}
 Sex: ${input.sex.replace("_", " ")}

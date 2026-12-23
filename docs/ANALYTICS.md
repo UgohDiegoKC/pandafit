@@ -7,7 +7,7 @@ Events are written server-side to the `events` table by `track()` in `src/lib/an
 | Event | When it fires | Props |
 | --- | --- | --- |
 | `signed_up` | Account created | — |
-| `onboarding_completed` | First questionnaire submitted | goal, experience, days, minutes, limitations (bool only) |
+| `onboarding_completed` | First questionnaire submitted | goal (lead), goals (comma-separated, in priority order), experience, days, minutes, limitations (bool only) |
 | `profile_updated` | Questionnaire re-submitted from Profile | same as above |
 | `plan_generated` | A plan is saved by the generator | source (`ai`/`fallback`), trigger (`signup`/`regenerate`), fallbackReason (why a template was used; `limit_reached` = AI allowance used up) |
 | `plan_edited` | User saves edits to a day | exercises |
