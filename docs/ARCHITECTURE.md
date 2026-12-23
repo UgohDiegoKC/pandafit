@@ -91,9 +91,10 @@ every 5 min ─► POST /api/cron/reminders (Bearer CRON_SECRET)
 
 `EMAIL_PROVIDER=console` (default) | `resend` | `sendgrid`. Every send, including console mode, is written to `email_outbox`, which admins can read at /admin. Password-reset links are emailed. In development with console mode, the link is also shown on screen.
 
-## Pro coach booking (`src/lib/coach.ts`)
+## Coach booking (`src/lib/coach.ts`)
 
-- Roles: `user` / `coach` / `admin`. **Pro is an admin switch** at /admin for now. Payments can be added later by setting `is_pro` from a payment webhook.
+- Roles: `user` / `coach` / `admin`. **Pro and coaching are separate admin switches** at /admin for now: Pro (`users.is_pro`) is AI plans, coaching (a `coaching_members` row) is check-ins. Neither includes the other. Payments can be added later by setting them from a payment webhook.
+- Removing coaching stops new bookings. Check-ins already booked stay, and the member can still move or cancel them.
 - Coaches add slots (15–60 min, optionally repeating weekly up to 12 weeks). Overlapping slots are refused. Booked slots can't be blocked or deleted.
 - Members pick a slot and a cadence (weekly / every 2 weeks). The next 4 occurrences at the same time are booked where free, and missing dates are reported. One active series per member.
 - Double-booking is prevented **by the database**: a partial unique index allows only one confirmed booking per slot. Bookings need 2 h notice.

@@ -62,7 +62,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </section>
 
       <nav className="card divide-y divide-line" aria-label="More">
-        <a href="/app/coach" className="flex justify-between p-4 text-sm hover:text-accent-ink"><span>Coach check-ins {user.isPro ? "" : "(Pro)"}</span><span aria-hidden>→</span></a>
+        <a href="/app/coach" className="flex justify-between p-4 text-sm hover:text-accent-ink"><span>Coach check-ins</span><span aria-hidden>→</span></a>
         <a href="/app/nutrition" className="flex justify-between p-4 text-sm hover:text-accent-ink"><span>Food guidance</span><span aria-hidden>→</span></a>
         {(user.role === "coach" || user.role === "admin") && <a href="/coach" className="flex justify-between p-4 text-sm hover:text-accent-ink"><span>Coach schedule</span><span aria-hidden>→</span></a>}
         {user.role === "admin" && <a href="/admin" className="flex justify-between p-4 text-sm hover:text-accent-ink"><span>Admin</span><span aria-hidden>→</span></a>}

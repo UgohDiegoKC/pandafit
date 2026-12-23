@@ -16,7 +16,7 @@ export const metadata = { title: "Home" };
 
 export default async function Dashboard() {
   const user = await requireUser();
-  const [plan, progress, bookings, prefs] = await Promise.all([getActivePlan(user.id), getProgressSummary(user.id), user.isPro ? myBookings(user.id) : [], getPrefs(user.id)]);
+  const [plan, progress, bookings, prefs] = await Promise.all([getActivePlan(user.id), getProgressSummary(user.id), myBookings(user.id), getPrefs(user.id)]);
   const nextCheckin = bookings[0];
   const today = new Date();
   const todayDone = progress.sessions.some((s) => isoDate(s.completedAt!) === isoDate(today));
@@ -96,12 +96,12 @@ export default async function Dashboard() {
         <ActivityHeatmap grid={progress.grid} />
       </div>
 
-      {user.isPro && (
+      {(user.isPro || nextCheckin) && (
         <Link href="/app/coach" className="card flex items-center gap-4 p-5 transition hover:border-line-strong">
           <span className="grid size-11 place-items-center rounded-2xl bg-accent text-on-accent"><CalendarClock aria-hidden /></span>
           <div className="flex-1">
             <div className="font-semibold">Coach check-in</div>
-            <div className="text-sm text-muted">{nextCheckin ? `Next: ${formatInZone(nextCheckin.startsAt, prefs.timezone, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} with ${nextCheckin.coachName.split(" ")[0]}` : "Book a weekly or bi-weekly check-in"}</div>
+            <div className="text-sm text-muted">{nextCheckin ? `Next: ${formatInZone(nextCheckin.startsAt, prefs.timezone, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} with ${nextCheckin.coachName.split(" ")[0]}` : "Weekly or bi-weekly calls with a real coach"}</div>
           </div>
           <ArrowRight size={18} className="text-muted" aria-hidden />
         </Link>

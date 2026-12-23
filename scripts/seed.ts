@@ -3,6 +3,7 @@
  *   npm run db:seed   →  demo@pandafit.app / pandafit123
  */
 import { eq } from "drizzle-orm";
+import { isLocalDatabase } from "../src/db/is-local";
 import { db, schema } from "../src/db";
 import { hashPassword } from "../src/lib/password";
 import { generateFallbackPlan } from "../src/lib/plan/fallback";
@@ -15,6 +16,8 @@ const EMAIL = "demo@pandafit.app";
 const COACH = "coach@pandafit.app";
 
 async function main() {
+  // The demo accounts have a published password and one is an admin, so they must never reach a shared database.
+  if (!isLocalDatabase(process.env.DATABASE_URL ?? "file:")) throw new Error("Refusing to seed: DATABASE_URL is not a local database.");
   await db.delete(schema.users).where(eq(schema.users.email, EMAIL));
   await db.delete(schema.users).where(eq(schema.users.email, COACH));
   const [user] = await db.insert(schema.users).values({
@@ -22,6 +25,8 @@ async function main() {
     isPro: true, role: "admin",
   }).returning();
   await db.insert(schema.notificationPrefs).values({ userId: user.id, timezone: "Africa/Lagos" });
+
+  await db.insert(schema.coachingMembers).values({ userId: user.id });
 
   // A coach with weekday-evening availability for the next 4 weeks.
   const [coach] = await db.insert(schema.users).values({
@@ -74,7 +79,7 @@ async function main() {
       }
     }
   }
-  console.log(`Seeded ${EMAIL} (admin + Pro) and ${COACH} (coach) — password: pandafit123`);
+  console.log(`Seeded ${EMAIL} (admin + Pro + coaching) and ${COACH} (coach) — password: pandafit123`);
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

@@ -6,7 +6,7 @@ import { productMetrics } from "@/lib/metrics";
 import { pushConfigured } from "@/lib/notify/push";
 import { StaffShell } from "@/components/staff-shell";
 import { Badge, PageHeader } from "@/components/ui";
-import { ProToggle, RoleSelect, RunReminders } from "./client";
+import { CoachingToggle, ProToggle, RoleSelect, RunReminders } from "./client";
 
 export const metadata = { title: "Admin" };
 const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%`);
@@ -14,11 +14,13 @@ const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const admin = await requireRole("admin");
   const { q = "" } = await searchParams;
-  const [m, allUsers, outbox] = await Promise.all([
+  const [m, allUsers, outbox, coachingRows] = await Promise.all([
     productMetrics(),
     db.select().from(schema.users).orderBy(desc(schema.users.createdAt)).limit(200),
     db.select().from(schema.emailOutbox).orderBy(desc(schema.emailOutbox.createdAt)).limit(15),
+    db.select({ userId: schema.coachingMembers.userId }).from(schema.coachingMembers),
   ]);
+  const coaching = new Set(coachingRows.map((r) => r.userId));
   const users = q ? allUsers.filter((u) => (u.name + u.email).toLowerCase().includes(q.toLowerCase())) : allUsers;
   const top = Math.max(1, m.funnel[0].n);
 
@@ -26,11 +28,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <StaffShell role={admin.role}>
       <PageHeader title="Admin" subtitle={`Email: ${emailProvider()} · Push: ${pushConfigured() ? "configured" : "not configured (set VAPID keys)"}`} />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-4">
+      <section className="mb-6 grid gap-4 md:grid-cols-5">
         {[
           ["Weekly active", m.weeklyActive],
           ["Workout completion", pct(m.workoutCompletionRate)],
           ["Pro members", m.proUsers],
+          ["Coaching members", coaching.size],
           [`Bookings (${m.days}d)`, m.bookingsCreated],
         ].map(([k, v]) => (
           <div key={k} className="card p-4"><div className="eyebrow">{k}</div><div className="mt-1 text-2xl font-bold">{v}</div></div>
@@ -77,7 +80,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-muted"><tr><th className="py-2 font-medium">Name</th><th className="font-medium">Email</th><th className="font-medium">Joined</th><th className="font-medium">Status</th><th className="font-medium">Pro</th><th className="font-medium">Role</th></tr></thead>
+            <thead className="text-muted"><tr><th className="py-2 font-medium">Name</th><th className="font-medium">Email</th><th className="font-medium">Joined</th><th className="font-medium">Status</th><th className="font-medium">Pro</th><th className="font-medium">Coaching</th><th className="font-medium">Role</th></tr></thead>
             <tbody className="divide-y divide-line">
               {users.map((u) => (
                 <tr key={u.id}>
@@ -86,6 +89,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td className="text-muted">{u.createdAt.toISOString().slice(0, 10)}</td>
                   <td>{u.onboardedAt ? <Badge>Onboarded</Badge> : <Badge>Signed up</Badge>}</td>
                   <td><ProToggle userId={u.id} isPro={u.isPro} label={u.name} /></td>
+                  <td><CoachingToggle userId={u.id} enabled={coaching.has(u.id)} label={u.name} /></td>
                   <td><RoleSelect userId={u.id} role={u.role} label={u.name} /></td>
                 </tr>
               ))}

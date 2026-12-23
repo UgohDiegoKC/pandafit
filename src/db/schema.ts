@@ -203,6 +203,12 @@ export const events = sqliteTable(
   (t) => [index("events_name_idx").on(t.name, t.createdAt)],
 );
 
+/** Members with the coaching add-on. Sold separately from Pro (users.is_pro), so either can exist without the other. */
+export const coachingMembers = sqliteTable("coaching_members", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+});
+
 /** Coach availability. One row per bookable slot (UTC). */
 export const coachSlots = sqliteTable(
   "coach_slots",

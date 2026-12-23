@@ -85,7 +85,7 @@ export function desiredReminders(now: Date, prefs: PlannerPrefs, s: PlannerState
       if (sendAt.getTime() > horizon) continue;
       out.push({
         kind: "checkin_reminder", dedupeKey: `checkin:${bk.id}:${bk.startsAt.getTime()}`, sendAt, expiresAt: bk.startsAt,
-        title: "Coach check-in tomorrow", body: "Your Pro check-in is coming up. Jot down anything you want to discuss.", url: "/app/coach",
+        title: "Coach check-in tomorrow", body: "Your check-in is coming up. Jot down anything you want to discuss.", url: "/app/coach",
       });
     }
   }

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { COACH, signIn } from "./helpers";
 
-test("Pro member books, reschedules and cancels check-ins; coach sees the booking", async ({ page, browser }) => {
+test("Coaching member books, reschedules and cancels check-ins; coach sees the booking", async ({ page, browser }) => {
   await signIn(page);
   await page.goto("/app/coach");
   await page.getByRole("radio", { name: "Every 2 weeks" }).click();
@@ -36,7 +36,7 @@ test("Pro member sees their AI plan allowance", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Regenerate with AI" })).toBeVisible();
 });
 
-test("admin can toggle Pro and sees the funnel and outbox", async ({ page }) => {
+test("admin can toggle Pro and coaching separately, and sees the funnel and outbox", async ({ page }) => {
   await signIn(page);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: /Activation funnel/ })).toBeVisible();
@@ -45,6 +45,12 @@ test("admin can toggle Pro and sees the funnel and outbox", async ({ page }) => 
   await toggle.check();
   await page.reload();
   await expect(page.getByLabel("Pro for Amaka Coach")).toBeChecked();
+  const coaching = page.getByLabel("Coaching for Amaka Coach");
+  await expect(coaching).not.toBeChecked(); // Pro doesn't include coaching
+  await coaching.check();
+  await expect(coaching).toBeEnabled(); // saved
+  await page.reload();
+  await expect(coaching).toBeChecked();
 });
 
 test("coaches without admin role can't open the admin page", async ({ page }) => {

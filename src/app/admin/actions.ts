@@ -4,11 +4,18 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRole } from "@/lib/auth";
+import { setCoaching } from "@/lib/coach";
 import { runReminderJob } from "@/lib/notify/service";
 
 export async function setPro(userId: string, isPro: boolean) {
   await requireRole("admin");
   await db.update(schema.users).set({ isPro }).where(eq(schema.users.id, userId));
+  revalidatePath("/admin");
+}
+
+export async function setCoachingAddOn(userId: string, enabled: boolean) {
+  await requireRole("admin");
+  await setCoaching(userId, enabled);
   revalidatePath("/admin");
 }
 

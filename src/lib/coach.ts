@@ -6,7 +6,7 @@ import { enqueueNow, getPrefs } from "./notify/service";
 import { formatInZone, zonedToUtc, addDays } from "./tz";
 
 /**
- * Pro coach availability + check-in bookings.
+ * Coach availability + check-in bookings. Booking needs the coaching add-on, which is separate from Pro.
  * Integrity rules:
  *  - a coach can't have overlapping slots (checked on create)
  *  - a slot holds at most one confirmed booking (partial unique index in the DB)
@@ -101,10 +101,19 @@ export async function myBookings(userId: string, now = new Date()) {
     .orderBy(asc(schema.coachSlots.startsAt));
 }
 
-async function loadMember(userId: string) {
+export async function hasCoaching(userId: string) {
+  return !!(await db.query.coachingMembers.findFirst({ where: eq(schema.coachingMembers.userId, userId) }));
+}
+
+/** Removing the add-on stops new bookings. Check-ins already booked stay, and can still be moved or cancelled. */
+export async function setCoaching(userId: string, enabled: boolean) {
+  if (enabled) await db.insert(schema.coachingMembers).values({ userId }).onConflictDoNothing();
+  else await db.delete(schema.coachingMembers).where(eq(schema.coachingMembers.userId, userId));
+}
+
+async function loadUser(userId: string) {
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
   if (!user) throw new BookingError("Account not found.");
-  if (!user.isPro) throw new BookingError("Coach check-ins are part of PandaFit Pro.");
   return user;
 }
 
@@ -130,7 +139,8 @@ const tzOf = async (userId: string) => (await getPrefs(userId)).timezone;
  * occurrences of the cadence. Returns what was booked and which dates were unavailable.
  */
 export async function bookSeries(userId: string, slotId: string, cadence: Cadence, timezone: string, now = new Date()) {
-  const user = await loadMember(userId);
+  const user = await loadUser(userId);
+  if (!(await hasCoaching(userId))) throw new BookingError("Coach check-ins need the coaching add-on.");
   const active = await myBookings(userId, now);
   if (active.length) throw new BookingError("You already have check-ins booked. Reschedule or cancel those first.");
   const first = await bookableSlot(slotId, now);
@@ -168,8 +178,9 @@ export async function bookSeries(userId: string, slotId: string, cadence: Cadenc
 }
 
 export async function rescheduleBooking(userId: string, bookingId: string, newSlotId: string, timezone: string, now = new Date()) {
-  const user = await loadMember(userId);
-  const old = await db.query.proBookings.findFirst({ where: and(eq(schema.proBookings.id, bookingId), eq(schema.proBookings.userId, userId), eq(schema.proBookings.status, "confirmed")) });
+  const user = await loadUser(userId);
+  // Upcoming only: moving a check-in that already happened would be a free extra one.
+  const old = (await myBookings(userId, now)).find((m) => m.b.id === bookingId)?.b;
   if (!old) throw new BookingError("Booking not found.");
   const slot = await bookableSlot(newSlotId, now);
   try {
