@@ -3,16 +3,16 @@
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { ChevronLeft, Info } from "lucide-react";
 import { FieldError } from "@/components/ui";
-import { EXPERIENCE, GOAL_LABEL, GOALS, SESSION_LENGTHS, WEEKDAY_SHORT } from "@/lib/plan/types";
-import { heightUnit, weightUnit, type UnitSystem } from "@/lib/units";
+import { EXPERIENCE, GOAL_LABEL, GOALS, MAX_GOALS, SESSION_LENGTHS, WEEKDAY_SHORT, type Goal } from "@/lib/plan/types";
+import { heightFromCm, heightFromFeet, totalInches, weightFields, weightFromKg, weightUnit, type UnitSystem } from "@/lib/units";
 import { saveProfile, type OnboardingState } from "./actions";
 
 export interface QuestionnaireDefaults {
-  age?: number; sex?: string; weight?: number; height?: number; unitSystem?: UnitSystem; goal?: string;
+  age?: number; sex?: string; weightKg?: number; heightCm?: number; unitSystem?: UnitSystem; goals?: Goal[];
   experience?: string; gymDays?: number[]; sessionMinutes?: number; limitations?: string | null;
 }
 
-const STEPS = ["About you", "Body", "Goal", "Schedule", "Safety"] as const;
+const STEPS = ["About you", "Body", "Goals", "Schedule", "Safety"] as const;
 
 const SEX_OPTS = [["male", "Male"], ["female", "Female"], ["other", "Other"], ["prefer_not", "Prefer not to say"]] as const;
 const EXP_COPY: Record<(typeof EXPERIENCE)[number], string> = {
@@ -29,14 +29,20 @@ function Why({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ChipGroup<T extends string | number>({ name, options, value, onChange, cols = 3, multiple }: {
+function ChipGroup<T extends string | number>({ name, options, value, onChange, cols = 3, multiple, ranked, max }: {
   name: string; options: readonly (readonly [T, string])[]; value: T | T[]; onChange: (v: T) => void; cols?: number; multiple?: boolean;
+  /** Number the picks in the order they were made. */
+  ranked?: boolean;
+  /** Once this many are picked, the rest are disabled until one is removed. */
+  max?: number;
 }) {
   const selected = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v);
+  const full = max !== undefined && Array.isArray(value) && value.length >= max;
   return (
     <div role={multiple ? "group" : "radiogroup"} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {options.map(([v, label]) => (
-        <button key={String(v)} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={selected(v)} data-active={selected(v)} onClick={() => onChange(v)} className="chip">
+        <button key={String(v)} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={selected(v)} data-active={selected(v)} disabled={full && !selected(v)} onClick={() => onChange(v)} className="chip disabled:opacity-50">
+          {ranked && Array.isArray(value) && value.length > 1 && selected(v) && <span aria-hidden className="mr-1.5 font-bold">{value.indexOf(v) + 1}.</span>}
           {label}
         </button>
       ))}
@@ -52,19 +58,22 @@ export function Questionnaire({ defaults = {}, mode = "onboarding" }: { defaults
   const [step, setStep] = useState(mode === "profile" ? -1 : 0); // -1 = show all steps at once
   const [unit, setUnit] = useState<UnitSystem>(defaults.unitSystem ?? "metric");
   const [sex, setSex] = useState(defaults.sex ?? "");
-  const [goal, setGoal] = useState(defaults.goal ?? "");
+  const [weight, setWeight] = useState(() => weightFromKg(defaults.weightKg));
+  const [height, setHeight] = useState(() => heightFromCm(defaults.heightCm));
+  const [goals, setGoals] = useState<Goal[]>(defaults.goals ?? []);
   const [experience, setExperience] = useState(defaults.experience ?? "");
   const [days, setDays] = useState<number[]>(defaults.gymDays ?? [1, 3, 5]);
   const [minutes, setMinutes] = useState<number>(defaults.sessionMinutes ?? 45);
   const fe = state?.fieldErrors ?? {};
 
   const show = (i: number) => step === -1 || step === i;
+  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : cur.length < MAX_GOALS ? [...cur, g] : cur));
   const toggleDay = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   const stepValid = [
     !!sex, // age uses native validation
     true,
-    !!goal && !!experience,
+    goals.length > 0 && !!experience,
     days.length >= 1 && days.length <= 6,
     true,
   ];
@@ -115,17 +124,36 @@ export function Questionnaire({ defaults = {}, mode = "onboarding" }: { defaults
         <h2 className="text-2xl font-bold">Your body</h2>
         <div>
           <span className="label">Units</span>
-          <ChipGroup name="unitSystem" options={[["metric", "kg · cm"], ["imperial", "lb · in"]] as const} value={unit} onChange={setUnit} cols={2} />
+          <ChipGroup name="unitSystem" options={[["metric", "kg · cm"], ["imperial", "lb · ft in"]] as const} value={unit} onChange={setUnit} cols={2} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="weight" className="label">Weight ({weightUnit(unit)})</label>
-            <input id="weight" name="weight" type="number" inputMode="decimal" step="0.1" required defaultValue={defaults.weight} className="input" />
+            <input id="weight" name="weight" type="number" inputMode="decimal" step="0.1" required value={unit === "imperial" ? weight.lb : weight.kg} onChange={(e) => setWeight(weightFields(e.target.value, unit))} className="input" />
             <FieldError>{fe.weight}</FieldError>
           </div>
           <div>
-            <label htmlFor="height" className="label">Height ({heightUnit(unit)})</label>
-            <input id="height" name="height" type="number" inputMode="decimal" step="0.1" required defaultValue={defaults.height} className="input" />
+            {unit === "imperial" ? (
+              <fieldset>
+                <legend className="label">Height</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-1.5 text-sm text-muted">
+                    <input type="number" inputMode="numeric" min={3} max={7} step={1} required aria-label="Height, feet" value={height.ft} onChange={(e) => setHeight(heightFromFeet(e.target.value, height.inch))} className="input min-w-0 px-3" />
+                    <span aria-hidden>ft</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-sm text-muted">
+                    <input type="number" inputMode="decimal" min={0} max={11.9} step="0.1" required aria-label="Height, inches" value={height.inch} onChange={(e) => setHeight(heightFromFeet(height.ft, e.target.value))} className="input min-w-0 px-3" />
+                    <span aria-hidden>in</span>
+                  </label>
+                </div>
+                <input type="hidden" name="height" value={totalInches(height.ft, height.inch) ?? ""} />
+              </fieldset>
+            ) : (
+              <>
+                <label htmlFor="height" className="label">Height (cm)</label>
+                <input id="height" name="height" type="number" inputMode="decimal" step="0.1" required value={height.cm} onChange={(e) => setHeight(heightFromCm(e.target.value))} className="input" />
+              </>
+            )}
             <FieldError>{fe.height}</FieldError>
           </div>
         </div>
@@ -133,9 +161,10 @@ export function Questionnaire({ defaults = {}, mode = "onboarding" }: { defaults
       </section>
 
       <section hidden={!show(2)} className="space-y-5">
-        <h2 className="text-2xl font-bold">What&apos;s the goal?</h2>
-        <ChipGroup name="goal" options={GOALS.map((g) => [g, GOAL_LABEL[g]] as const)} value={goal} onChange={setGoal} cols={2} />
-        <FieldError>{fe.goal}</FieldError>
+        <h2 className="text-2xl font-bold">What are your goals?</h2>
+        <p className="text-sm text-muted">Pick up to {MAX_GOALS}. Your first pick leads when they pull in different directions.</p>
+        <ChipGroup name="goals" multiple ranked max={MAX_GOALS} options={GOALS.map((g) => [g, GOAL_LABEL[g]] as const)} value={goals} onChange={toggleGoal} cols={2} />
+        <FieldError>{fe.goals}</FieldError>
         <div>
           <span className="label">Experience</span>
           <div role="radiogroup" className="space-y-2">

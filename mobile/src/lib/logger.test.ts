@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addSet, completeSet, progress, removeSet, toPayload, updateSet, type LogExercise } from "./logger.ts";
 import { nextPlanDay } from "./schedule.ts";
-import { formatClock, fromKg, toKg } from "./units.ts";
+import { formatClock, fromKg, heightFromCm, heightFromFeet, toKg, totalInches } from "./units.ts";
 
 const ex = (): LogExercise[] => [
   { slug: "squat", name: "Squat", timed: false, restSec: 120, sets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 60, reps: 5, completed: false })) },
@@ -57,4 +57,10 @@ test("unit conversions round-trip", () => {
   assert.ok(Math.abs(toKg(fromKg(100, "imperial"), "imperial") - 100) < 1e-9);
   assert.equal(formatClock(65), "01:05");
   assert.equal(formatClock(3725), "1:02:05");
+});
+
+test("height splits into feet and inches and combines back", () => {
+  assert.deepEqual(heightFromCm(180.34), { cm: "180.3", ft: "5", inch: "11" });
+  assert.equal(totalInches("5", "10,5"), 70.5, "decimal comma keyboards");
+  assert.equal(heightFromFeet("5", "").cm, "", "half-filled height is missing");
 });

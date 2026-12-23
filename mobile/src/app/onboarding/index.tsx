@@ -9,20 +9,21 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button, Card, Chip, ErrorBanner, Field, Row, Screen, Text } from "@/components/ui";
 import { radius, space, useColors } from "@/components/theme";
 import { WEEKDAY_SHORT } from "@/lib/schedule";
-import { fromKg, heightUnit, round1, weightUnit } from "@/lib/units";
+import { heightFromCm, heightFromFeet, totalInches, weightFields, weightFromKg, weightUnit } from "@/lib/units";
 
 const SEXES: [Sex, string][] = [["male", "Male"], ["female", "Female"], ["other", "Other"], ["prefer_not", "Prefer not to say"]];
 const GOALS: [Goal, string][] = [["build_muscle", "Build muscle"], ["lose_fat", "Lose fat"], ["get_stronger", "Get stronger"], ["general_fitness", "General fitness"], ["endurance", "Endurance"]];
+const MAX_GOALS = 2; // the server enforces the same limit
 const EXPERIENCE: [Experience, string, string][] = [
   ["beginner", "Beginner", "New to the gym or back after a long break"],
   ["intermediate", "Intermediate", "Training consistently for 6+ months"],
   ["advanced", "Advanced", "Years of structured training"],
 ];
 const LENGTHS = [30, 45, 60, 75, 90];
-const STEPS = ["About you", "Your body", "Your goal", "Your week", "Health & safety"];
+const STEPS = ["About you", "Your body", "Your goals", "Your week", "Health & safety"];
 
 /** Which step each server field error belongs to, so we can jump back to it. */
-const FIELD_STEP: Record<string, number> = { age: 0, sex: 0, weight: 1, height: 1, unitSystem: 1, goal: 2, experience: 2, gymDays: 3, sessionMinutes: 3, limitations: 4, healthConsent: 4 };
+const FIELD_STEP: Record<string, number> = { age: 0, sex: 0, weight: 1, height: 1, unitSystem: 1, goals: 2, experience: 2, gymDays: 3, sessionMinutes: 3, limitations: 4, healthConsent: 4 };
 
 function Why({ children }: { children: string }) {
   const c = useColors();
@@ -42,9 +43,9 @@ export default function Onboarding() {
   const [age, setAge] = useState("");
   const [sex, setSex] = useState<Sex | null>(null);
   const [unit, setUnit] = useState<UnitSystem>(user?.unitSystem ?? "metric");
-  const [weight, setWeight] = useState("");
-  const [height, setHeight] = useState("");
-  const [goal, setGoal] = useState<Goal | null>(null);
+  const [weight, setWeight] = useState(weightFromKg());
+  const [height, setHeight] = useState(heightFromCm());
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [experience, setExperience] = useState<Experience | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [minutes, setMinutes] = useState(45);
@@ -61,17 +62,20 @@ export default function Onboarding() {
       if (!p) return;
       const us = u.unitSystem;
       setAge(String(p.age)); setSex(p.sex); setUnit(us);
-      setWeight(String(round1(fromKg(p.weightKg, us))));
-      setHeight(String(round1(us === "imperial" ? p.heightCm / 2.54 : p.heightCm)));
-      setGoal(p.goal); setExperience(p.experience); setDays(p.gymDays); setMinutes(p.sessionMinutes);
+      setWeight(weightFromKg(p.weightKg)); setHeight(heightFromCm(p.heightCm));
+      setGoals(p.goals); setExperience(p.experience); setDays(p.gymDays); setMinutes(p.sessionMinutes);
       setLimitations(p.limitations ?? ""); setConsent(true);
     }).catch(() => {});
   }, [editing]);
 
+  const weightText = unit === "imperial" ? weight.lb : weight.kg;
+  const heightValue = unit === "imperial" ? totalInches(height.ft, height.inch) : Number(height.cm.replace(",", "."));
+  const inchesTooHigh = unit === "imperial" && Number(height.inch.replace(",", ".")) >= 12;
+
   const stepValid = [
     !!age && !!sex,
-    !!weight && !!height,
-    !!goal && !!experience,
+    !!weightText && !!heightValue && !inchesTooHigh,
+    goals.length > 0 && !!experience,
     days.length >= 1 && days.length <= 6,
     consent,
   ][step];
@@ -81,8 +85,8 @@ export default function Onboarding() {
     setError(null);
     setFields({});
     const body: ProfileInput = {
-      age: Number(age), sex: sex!, weight: Number(weight.replace(",", ".")), height: Number(height.replace(",", ".")), unitSystem: unit,
-      goal: goal!, experience: experience!, gymDays: days, sessionMinutes: minutes, limitations: limitations.trim() || undefined, healthConsent: true,
+      age: Number(age), sex: sex!, weight: Number(weightText.replace(",", ".")), height: heightValue!, unitSystem: unit,
+      goals, experience: experience!, gymDays: days, sessionMinutes: minutes, limitations: limitations.trim() || undefined, healthConsent: true,
     };
     try {
       await Api.saveProfile(body);
@@ -100,6 +104,7 @@ export default function Onboarding() {
     }
   }
 
+  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : cur.length < MAX_GOALS ? [...cur, g] : cur));
   const toggleDay = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   return (
@@ -130,18 +135,33 @@ export default function Onboarding() {
             <Text variant="muted" style={{ fontWeight: "600", color: c.text }}>Units</Text>
             <View style={{ flexDirection: "row", gap: space(2) }}>
               <Chip label="kg / cm" selected={unit === "metric"} onPress={() => setUnit("metric")} />
-              <Chip label="lb / in" selected={unit === "imperial"} onPress={() => setUnit("imperial")} />
+              <Chip label="lb / ft in" selected={unit === "imperial"} onPress={() => setUnit("imperial")} />
             </View>
-            <Field label={`Weight (${weightUnit(unit)})`} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" error={fields.weight} />
-            <Field label={`Height (${heightUnit(unit)})`} value={height} onChangeText={setHeight} keyboardType="decimal-pad" error={fields.height} />
+            <Field label={`Weight (${weightUnit(unit)})`} value={weightText} onChangeText={(t) => setWeight(weightFields(t, unit))} keyboardType="decimal-pad" error={fields.weight} />
+            {unit === "imperial" ? (
+              <View style={{ gap: space(1.5) }}>
+                <Row style={{ alignItems: "flex-start" }}>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Height (ft)" value={height.ft} onChangeText={(t) => setHeight(heightFromFeet(t.replace(/\D/g, ""), height.inch))} keyboardType="number-pad" maxLength={1} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Height (in)" value={height.inch} onChangeText={(t) => setHeight(heightFromFeet(height.ft, t))} keyboardType="decimal-pad" maxLength={4} />
+                  </View>
+                </Row>
+                {inchesTooHigh || fields.height ? <Text variant="small" style={{ color: c.danger }}>{inchesTooHigh ? "Inches must be less than 12." : fields.height}</Text> : null}
+              </View>
+            ) : (
+              <Field label="Height (cm)" value={height.cm} onChangeText={(t) => setHeight(heightFromCm(t))} keyboardType="decimal-pad" error={fields.height} />
+            )}
           </>
         )}
 
         {step === 2 && (
           <>
-            <Text variant="muted" style={{ fontWeight: "600", color: c.text }}>Main goal</Text>
+            <Text variant="muted" style={{ fontWeight: "600", color: c.text }}>Goals</Text>
+            <Text variant="small">Pick up to {MAX_GOALS}. Your first pick leads when they pull in different directions.</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space(2) }}>
-              {GOALS.map(([v, l]) => <Chip key={v} label={l} selected={goal === v} onPress={() => setGoal(v)} />)}
+              {GOALS.map(([v, l]) => <Chip key={v} label={goals.length > 1 && goals.includes(v) ? `${goals.indexOf(v) + 1}. ${l}` : l} selected={goals.includes(v)} disabled={goals.length >= MAX_GOALS && !goals.includes(v)} onPress={() => toggleGoal(v)} />)}
             </View>
             <Text variant="muted" style={{ fontWeight: "600", color: c.text, marginTop: space(2) }}>Experience</Text>
             {EXPERIENCE.map(([v, l, d]) => (

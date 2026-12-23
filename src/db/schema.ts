@@ -4,7 +4,8 @@
  * Exercise catalog lives in code (src/lib/catalog.ts) and is referenced by slug.
  */
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { customType, sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { Goal } from "../lib/plan/types";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const createdAt = () =>
@@ -24,6 +25,16 @@ export const users = sqliteTable("users", {
   createdAt: createdAt(),
 });
 
+/**
+ * One or more goals in priority order, stored as "build_muscle,lose_fat" in the original single-goal
+ * text column. Profiles saved with one goal read back as a one-item list, so no migration is needed.
+ */
+const goalList = customType<{ data: Goal[]; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (goals) => goals.join(","),
+  fromDriver: (value) => value.split(",") as Goal[],
+});
+
 /** Sensitive profile inputs — kept separate from the account row so they can be exported/deleted on their own. */
 export const profiles = sqliteTable("profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
@@ -31,7 +42,7 @@ export const profiles = sqliteTable("profiles", {
   sex: text("sex", { enum: ["male", "female", "other", "prefer_not"] }).notNull(),
   weightKg: real("weight_kg").notNull(),
   heightCm: real("height_cm").notNull(),
-  goal: text("goal", { enum: ["build_muscle", "lose_fat", "get_stronger", "general_fitness", "endurance"] }).notNull(),
+  goals: goalList("goal").notNull(),
   experience: text("experience", { enum: ["beginner", "intermediate", "advanced"] }).notNull(),
   gymDays: text("gym_days", { mode: "json" }).$type<number[]>().notNull(), // 0=Sun..6=Sat
   sessionMinutes: integer("session_minutes").notNull(),

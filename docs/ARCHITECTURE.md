@@ -48,7 +48,7 @@ questionnaire ─► saveProfile (zod + plausibility bounds, consent timestamp)
 - Free at the limit: regenerating gives a template, after a warning if it would replace their AI plan.
 - AI plans generated before the cap existed count, so existing free users keep their plan but get no new one.
 
-**What the model sees:** age, sex, height, weight, goal, experience, gym weekdays, session length, and the limitations text the user chose to share. Never name, email or IDs. Prompt version is stored on each plan (`plan-v1.x`) so model/prompt changes can be compared.
+**What the model sees:** age, sex, height, weight, goals (in priority order), experience, gym weekdays, session length, and the limitations text the user chose to share. Never name, email or IDs. Prompt version is stored on each plan (`plan-v1.x`) so model/prompt changes can be compared.
 
 **Safety rules (`src/lib/plan/safety.ts`)** — the model proposes, these decide:
 

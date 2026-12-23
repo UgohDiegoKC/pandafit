@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 export const GOALS = ["build_muscle", "lose_fat", "get_stronger", "general_fitness", "endurance"] as const;
+export const MAX_GOALS = 2;
 export const EXPERIENCE = ["beginner", "intermediate", "advanced"] as const;
 export const SEXES = ["male", "female", "other", "prefer_not"] as const;
 export const SESSION_LENGTHS = [30, 45, 60, 75, 90] as const;
 
-export const GOAL_LABEL: Record<(typeof GOALS)[number], string> = {
+export type Goal = (typeof GOALS)[number];
+export const GOAL_LABEL: Record<Goal, string> = {
   build_muscle: "Build muscle",
   lose_fat: "Lose fat",
   get_stronger: "Get stronger",
@@ -22,7 +24,8 @@ export interface PlannerInput {
   sex: (typeof SEXES)[number];
   weightKg: number;
   heightCm: number;
-  goal: (typeof GOALS)[number];
+  /** One to MAX_GOALS, in priority order: the first goal leads when goals pull in different directions. */
+  goals: Goal[];
   experience: (typeof EXPERIENCE)[number];
   gymDays: number[];
   sessionMinutes: number;
@@ -69,7 +72,8 @@ export const onboardingSchema = z.object({
   weight: z.coerce.number().positive(),
   height: z.coerce.number().positive(),
   unitSystem: z.enum(["metric", "imperial"]),
-  goal: z.enum(GOALS),
+  goals: z.array(z.enum(GOALS), "Pick at least one goal.").min(1, "Pick at least one goal.").transform((g) => [...new Set(g)])
+    .refine((g) => g.length <= MAX_GOALS, `Pick up to ${MAX_GOALS} goals.`),
   experience: z.enum(EXPERIENCE),
   gymDays: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Pick at least one gym day.").max(6, "Leave at least one rest day."),
   sessionMinutes: z.coerce.number().int().min(20).max(120),

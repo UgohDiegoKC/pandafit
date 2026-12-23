@@ -15,7 +15,7 @@ export async function makeUser(o: { gymDays?: number[]; isPro?: boolean; role?: 
   await db.insert(schema.notificationPrefs).values({ userId: u.id, timezone: o.tz ?? "Africa/Lagos" });
   if (o.gymDays) {
     const [p] = await db.insert(schema.profiles).values({
-      userId: u.id, age: 30, sex: "female", weightKg: 65, heightCm: 168, goal: "general_fitness", experience: "beginner",
+      userId: u.id, age: 30, sex: "female", weightKg: 65, heightCm: 168, goals: ["general_fitness"], experience: "beginner",
       gymDays: o.gymDays, sessionMinutes: 45, healthConsentAt: new Date(),
     }).returning();
     const input = profileToPlannerInput(p);

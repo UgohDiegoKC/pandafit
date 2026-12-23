@@ -44,7 +44,7 @@ async function main() {
   }
 
   const [profile] = await db.insert(schema.profiles).values({
-    userId: user.id, age: 29, sex: "male", weightKg: 78, heightCm: 178, goal: "build_muscle", experience: "intermediate",
+    userId: user.id, age: 29, sex: "male", weightKg: 78, heightCm: 178, goals: ["build_muscle"], experience: "intermediate",
     gymDays: [1, 3, 5], sessionMinutes: 60, limitations: null, healthConsentAt: new Date(),
   }).returning();
 

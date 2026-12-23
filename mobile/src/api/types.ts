@@ -12,14 +12,14 @@ export interface User {
 }
 
 export interface Profile {
-  userId: string; age: number; sex: Sex; weightKg: number; heightCm: number; goal: Goal; experience: Experience;
+  userId: string; age: number; sex: Sex; weightKg: number; heightCm: number; goals: Goal[]; experience: Experience;
   gymDays: number[]; sessionMinutes: number; limitations: string | null; healthConsentAt: string; updatedAt: string;
 }
 
 export interface AuthResponse { token: string; expiresIn: number; user: User }
 
 export interface ProfileInput {
-  age: number; sex: Sex; weight: number; height: number; unitSystem: UnitSystem; goal: Goal; experience: Experience;
+  age: number; sex: Sex; weight: number; height: number; unitSystem: UnitSystem; goals: Goal[]; experience: Experience;
   gymDays: number[]; sessionMinutes: number; limitations?: string; healthConsent: true;
 }
 
