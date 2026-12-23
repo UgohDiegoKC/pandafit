@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { ChevronLeft, Info } from "lucide-react";
 import { FieldError } from "@/components/ui";
-import { EXPERIENCE, GOAL_LABEL, GOALS, SESSION_LENGTHS, WEEKDAY_SHORT, type Goal } from "@/lib/plan/types";
+import { EXPERIENCE, GOAL_LABEL, GOALS, MAX_GOALS, SESSION_LENGTHS, WEEKDAY_SHORT, type Goal } from "@/lib/plan/types";
 import { heightFromCm, heightFromFeet, totalInches, weightFields, weightFromKg, weightUnit, type UnitSystem } from "@/lib/units";
 import { saveProfile, type OnboardingState } from "./actions";
 
@@ -29,16 +29,19 @@ function Why({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ChipGroup<T extends string | number>({ name, options, value, onChange, cols = 3, multiple, ranked }: {
+function ChipGroup<T extends string | number>({ name, options, value, onChange, cols = 3, multiple, ranked, max }: {
   name: string; options: readonly (readonly [T, string])[]; value: T | T[]; onChange: (v: T) => void; cols?: number; multiple?: boolean;
   /** Number the picks in the order they were made. */
   ranked?: boolean;
+  /** Once this many are picked, the rest are disabled until one is removed. */
+  max?: number;
 }) {
   const selected = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v);
+  const full = max !== undefined && Array.isArray(value) && value.length >= max;
   return (
     <div role={multiple ? "group" : "radiogroup"} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {options.map(([v, label]) => (
-        <button key={String(v)} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={selected(v)} data-active={selected(v)} onClick={() => onChange(v)} className="chip">
+        <button key={String(v)} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={selected(v)} data-active={selected(v)} disabled={full && !selected(v)} onClick={() => onChange(v)} className="chip disabled:opacity-50">
           {ranked && Array.isArray(value) && value.length > 1 && selected(v) && <span aria-hidden className="mr-1.5 font-bold">{value.indexOf(v) + 1}.</span>}
           {label}
         </button>
@@ -64,7 +67,7 @@ export function Questionnaire({ defaults = {}, mode = "onboarding" }: { defaults
   const fe = state?.fieldErrors ?? {};
 
   const show = (i: number) => step === -1 || step === i;
-  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
+  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : cur.length < MAX_GOALS ? [...cur, g] : cur));
   const toggleDay = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   const stepValid = [
@@ -159,8 +162,8 @@ export function Questionnaire({ defaults = {}, mode = "onboarding" }: { defaults
 
       <section hidden={!show(2)} className="space-y-5">
         <h2 className="text-2xl font-bold">What are your goals?</h2>
-        <p className="text-sm text-muted">Pick one or more. Your first pick leads when goals pull in different directions.</p>
-        <ChipGroup name="goals" multiple ranked options={GOALS.map((g) => [g, GOAL_LABEL[g]] as const)} value={goals} onChange={toggleGoal} cols={2} />
+        <p className="text-sm text-muted">Pick up to {MAX_GOALS}. Your first pick leads when they pull in different directions.</p>
+        <ChipGroup name="goals" multiple ranked max={MAX_GOALS} options={GOALS.map((g) => [g, GOAL_LABEL[g]] as const)} value={goals} onChange={toggleGoal} cols={2} />
         <FieldError>{fe.goals}</FieldError>
         <div>
           <span className="label">Experience</span>

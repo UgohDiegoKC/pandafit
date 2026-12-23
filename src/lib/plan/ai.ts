@@ -33,7 +33,7 @@ Rules you must follow:
 - Weight guidance must be effort-based (e.g. "stop 2 reps short of failure"), never a specific kilogram target.
 - For exercises tagged "timed", reps mean seconds.
 - You are not a doctor. Do not diagnose, and do not give medical or nutritional prescriptions.
-- If the user has several goals, the first one leads: it sets the main lifts, their rep ranges and rest. Serve every other goal through accessory work, conditioning and rest times. Where goals conflict, favour the lead goal and say what was traded off.
+- If the user has two goals, the first one leads: it sets the main lifts, their rep ranges and rest. Serve the second goal through accessory work, conditioning and rest times. Where goals conflict, favour the lead goal and say what was traded off.
 - Explain in the rationale, in plain language, how each of the user's goals, their experience and schedule shaped the plan.`;
 
 function catalogForPrompt() {

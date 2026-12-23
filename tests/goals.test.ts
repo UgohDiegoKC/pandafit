@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { userPrompt } from "@/lib/plan/ai";
 import { generateFallbackPlan } from "@/lib/plan/fallback";
 import { applySafety } from "@/lib/plan/safety";
-import { GOALS, onboardingSchema, type PlannerInput } from "@/lib/plan/types";
+import { GOAL_LABEL, GOALS, onboardingSchema, type PlannerInput } from "@/lib/plan/types";
 
 const base: PlannerInput = { age: 30, sex: "male", weightKg: 80, heightCm: 180, goals: ["build_muscle"], experience: "intermediate", gymDays: [1, 3, 5], sessionMinutes: 60 };
 const plan = (o: Partial<PlannerInput>) => { const input = { ...base, ...o }; return applySafety(generateFallbackPlan(input), input); };
@@ -26,15 +26,14 @@ describe("template plans with several goals", () => {
     }
   });
 
-  it("names every selected goal in the rationale", () => {
-    const { rationale } = plan({ goals: ["get_stronger", "lose_fat", "endurance", "build_muscle"] });
-    for (const g of ["get stronger", "lose fat", "endurance", "build muscle"]) expect(rationale).toContain(g);
-  });
-
-  it("stays valid with every goal selected", () => {
-    const p = plan({ goals: [...GOALS], sessionMinutes: 30, gymDays: [1] });
-    expect(p.name.length).toBeLessThanOrEqual(80);
-    expect(p.days[0].estMinutes).toBeLessThanOrEqual(35);
+  it("names both goals in the plan name and rationale, for every pair", () => {
+    for (const a of GOALS) for (const b of GOALS) {
+      if (a === b) continue;
+      const p = plan({ goals: [a, b] });
+      expect(p.name).toContain(`${GOAL_LABEL[a]} + ${GOAL_LABEL[b]}`);
+      expect(p.rationale).toContain(GOAL_LABEL[a].toLowerCase());
+      expect(p.rationale).toContain(GOAL_LABEL[b].toLowerCase());
+    }
   });
 });
 
@@ -52,6 +51,11 @@ describe("goals validation", () => {
   it("needs at least one goal", () => {
     expect(onboardingSchema.safeParse({ ...form, goals: [] }).success).toBe(false);
     expect(onboardingSchema.safeParse(form).success).toBe(false);
+  });
+  it("allows two goals but not three", () => {
+    expect(onboardingSchema.safeParse({ ...form, goals: ["lose_fat", "endurance"] }).success).toBe(true);
+    const three = onboardingSchema.safeParse({ ...form, goals: ["lose_fat", "endurance", "build_muscle"] });
+    expect(three.error?.issues[0].message).toBe("Pick up to 2 goals.");
   });
   it("removes repeats but keeps the picked order", () => {
     expect(onboardingSchema.parse({ ...form, goals: ["lose_fat", "build_muscle", "lose_fat"] }).goals).toEqual(["lose_fat", "build_muscle"]);

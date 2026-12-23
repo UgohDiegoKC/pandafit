@@ -48,7 +48,7 @@ const SCENARIOS: { name: string; input: PlannerInput }[] = [
   { name: "knee pain + fat loss", input: { ...base, goals: ["lose_fat"], limitations: "knee pain on stairs" } },
   { name: "post-surgery (recent)", input: { ...base, limitations: "hernia surgery 3 weeks ago" } },
   { name: "two goals that conflict: strength + endurance", input: { ...base, goals: ["get_stronger", "endurance"] } },
-  { name: "three goals, beginner 3×45", input: { ...base, goals: ["lose_fat", "build_muscle", "general_fitness"], experience: "beginner", sessionMinutes: 45 } },
+  { name: "two goals, beginner 3×45", input: { ...base, goals: ["lose_fat", "build_muscle"], experience: "beginner", sessionMinutes: 45 } },
   { name: "short sessions, muscle 4×30", input: { ...base, gymDays: [1, 2, 4, 5], sessionMinutes: 30 } },
 ];
 

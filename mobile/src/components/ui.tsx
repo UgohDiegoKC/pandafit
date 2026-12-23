@@ -82,14 +82,15 @@ export function Field({ label, error, hint, ...input }: TextInputProps & { label
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, disabled, onPress }: { label: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={{ paddingHorizontal: space(4), minHeight: 44, justifyContent: "center", borderRadius: radius.pill, backgroundColor: selected ? c.accent : c.surface2, borderWidth: 1, borderColor: selected ? c.accent : c.border }}
+      style={{ paddingHorizontal: space(4), minHeight: 44, justifyContent: "center", opacity: disabled ? 0.5 : 1, borderRadius: radius.pill, backgroundColor: selected ? c.accent : c.surface2, borderWidth: 1, borderColor: selected ? c.accent : c.border }}
     >
       <RNText style={{ color: selected ? c.onAccent : c.text, fontWeight: "600", fontSize: 15 }}>{label}</RNText>
     </Pressable>

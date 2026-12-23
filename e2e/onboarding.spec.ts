@@ -21,6 +21,7 @@ test("sign-up → questionnaire → safe plan generated (template fallback witho
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: "Lose fat" }).click();
   await page.getByRole("checkbox", { name: "Build muscle" }).click();
+  await expect(page.getByRole("checkbox", { name: "Endurance" })).toBeDisabled(); // two goals at most
   await page.getByRole("radio", { name: /beginner/i }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "30 min" }).click();

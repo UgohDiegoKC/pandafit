@@ -127,31 +127,23 @@ const GUIDANCE: Record<Slot["kind"], string> = {
 const isConditioningGoal = (g: Goal) => g === "lose_fat" || g === "endurance";
 const labels = (goals: Goal[]) => goals.map((g) => GOAL_LABEL[g].toLowerCase()).join(", ");
 
-function planGoalName(goals: Goal[]) {
-  const shown = goals.slice(0, 2).map((g) => GOAL_LABEL[g]).join(" + ");
-  return goals.length > 2 ? `${shown} + ${goals.length - 2} more` : shown;
-}
-
 export function generateFallbackPlan(input: PlannerInput): PlanDraft {
   const days = [...new Set(input.gymDays)].sort((a, b) => a - b);
   const split = SPLITS[Math.min(6, Math.max(1, days.length))];
   const level = input.experience;
-  // The first goal leads and sets the main lifts. Fat loss and endurance add conditioning; the remaining
-  // goals take turns setting the accessory lifts.
-  const [lead, ...others] = input.goals;
+  // The first goal leads and sets the main lifts; a second goal sets the accessory lifts.
+  // Fat loss and endurance also add conditioning, whichever place they're in.
+  const [lead, second] = input.goals;
   const conditioningGoals = input.goals.filter(isConditioningGoal);
   const conditioning = conditioningGoals.length > 0;
-  const liftingGoals = others.filter((g) => !isConditioningGoal(g));
-  const accessoryGoals = liftingGoals.length ? liftingGoals : others.length ? others : [lead];
-  let accessoryCount = 0;
 
   return {
-    name: `${planGoalName(input.goals)} · ${days.length}-day plan`,
+    name: `${input.goals.map((g) => GOAL_LABEL[g]).join(" + ")} · ${days.length}-day plan`,
     summary: `A ${days.length}-day ${split[0].startsWith("full") ? "full-body" : split[0].startsWith("upper") ? "upper/lower" : "push/pull/legs"} program built around your ${input.sessionMinutes}-minute sessions.`,
     rationale: [
       `You train on ${days.map((d) => WEEKDAY_LONG[d]).join(", ")}, so each session is a complete workout that fits those days.`,
-      others.length
-        ? `Your lead goal (${labels([lead])}) sets the main lifts, and accessory lifts are set for ${labels(accessoryGoals)}, all at ${level} level.`
+      second
+        ? `Your lead goal (${labels([lead])}) sets the main lifts, and accessory lifts are set for ${labels([second])}, all at ${level} level.`
         : `Rep ranges and rest times are set for your goal (${labels([lead])}) and ${level} experience.`,
       "Progress by adding a rep or a small amount of weight once you reach the top of the range on every set.",
       conditioning ? `Short conditioning intervals are added at the end of sessions to support your goal${conditioningGoals.length > 1 ? "s" : ""} (${labels(conditioningGoals)}).` : "",
@@ -160,7 +152,7 @@ export function generateFallbackPlan(input: PlannerInput): PlanDraft {
       const t = TEMPLATES[split[i % split.length]];
       const exercises: PlanExerciseDraft[] = t.slots.map((slot) => {
         const slug = (level === "advanced" && slot.slugs.advanced) || (level === "beginner" ? slot.slugs.beginner : slot.slugs.intermediate);
-        const goal = slot.kind === "accessory" ? accessoryGoals[accessoryCount++ % accessoryGoals.length] : lead;
+        const goal = slot.kind === "accessory" ? second ?? lead : lead;
         return { slug, ...prescription(goal, slot.kind, level), weightGuidance: GUIDANCE[slot.kind], notes: getExercise(slug)?.cues[0] ?? null };
       });
       if (conditioning) {

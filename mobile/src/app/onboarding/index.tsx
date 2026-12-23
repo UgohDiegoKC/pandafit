@@ -13,6 +13,7 @@ import { heightFromCm, heightFromFeet, totalInches, weightFields, weightFromKg, 
 
 const SEXES: [Sex, string][] = [["male", "Male"], ["female", "Female"], ["other", "Other"], ["prefer_not", "Prefer not to say"]];
 const GOALS: [Goal, string][] = [["build_muscle", "Build muscle"], ["lose_fat", "Lose fat"], ["get_stronger", "Get stronger"], ["general_fitness", "General fitness"], ["endurance", "Endurance"]];
+const MAX_GOALS = 2; // the server enforces the same limit
 const EXPERIENCE: [Experience, string, string][] = [
   ["beginner", "Beginner", "New to the gym or back after a long break"],
   ["intermediate", "Intermediate", "Training consistently for 6+ months"],
@@ -103,7 +104,7 @@ export default function Onboarding() {
     }
   }
 
-  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
+  const toggleGoal = (g: Goal) => setGoals((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : cur.length < MAX_GOALS ? [...cur, g] : cur));
   const toggleDay = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
   return (
@@ -158,9 +159,9 @@ export default function Onboarding() {
         {step === 2 && (
           <>
             <Text variant="muted" style={{ fontWeight: "600", color: c.text }}>Goals</Text>
-            <Text variant="small">Pick one or more. Your first pick leads when goals pull in different directions.</Text>
+            <Text variant="small">Pick up to {MAX_GOALS}. Your first pick leads when they pull in different directions.</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space(2) }}>
-              {GOALS.map(([v, l]) => <Chip key={v} label={goals.length > 1 && goals.includes(v) ? `${goals.indexOf(v) + 1}. ${l}` : l} selected={goals.includes(v)} onPress={() => toggleGoal(v)} />)}
+              {GOALS.map(([v, l]) => <Chip key={v} label={goals.length > 1 && goals.includes(v) ? `${goals.indexOf(v) + 1}. ${l}` : l} selected={goals.includes(v)} disabled={goals.length >= MAX_GOALS && !goals.includes(v)} onPress={() => toggleGoal(v)} />)}
             </View>
             <Text variant="muted" style={{ fontWeight: "600", color: c.text, marginTop: space(2) }}>Experience</Text>
             {EXPERIENCE.map(([v, l, d]) => (
