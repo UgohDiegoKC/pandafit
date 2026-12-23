@@ -9,7 +9,7 @@ Events are written server-side to the `events` table by `track()` in `src/lib/an
 | `signed_up` | Account created | — |
 | `onboarding_completed` | First questionnaire submitted | goal, experience, days, minutes, limitations (bool only) |
 | `profile_updated` | Questionnaire re-submitted from Profile | same as above |
-| `plan_generated` | A plan is saved by the generator | source (`ai`/`fallback`), trigger (`signup`/`regenerate`), fallbackReason |
+| `plan_generated` | A plan is saved by the generator | source (`ai`/`fallback`), trigger (`signup`/`regenerate`), fallbackReason (why a template was used; `limit_reached` = AI allowance used up) |
 | `plan_edited` | User saves edits to a day | exercises |
 | `workout_started` | "Start workout" pressed | resumed (bool) |
 | `workout_completed` | Session finished (once per session) | sets, minutes, prs |
@@ -28,7 +28,7 @@ Events are written server-side to the `events` table by `track()` in `src/lib/an
 - **Activation funnel:** of accounts created in the last 30 days, how many finished onboarding, have a plan, completed a workout, and completed a workout **within 7 days of signing up** (the activation definition).
 - **Workout completion:** sessions completed ÷ sessions started (last 30 days).
 - **Weekly active:** distinct users who completed a workout in the last 7 days.
-- **AI generation:** outcome counts and average latency, from `ai_generations`. A rising `fallback` share means the model is failing validation or timing out.
+- **AI generation:** outcome counts and average latency, from `ai_generations`. A rising share of `invalid_output`, `timeout` or `error` means the model is failing. `pending` is a call in progress or cut off.
 - **Notifications (7d):** sent / skipped / failed. A high skipped count is normal: stale reminders and quiet hours are skipped by design.
 
 These come straight from the app database. If you later add a dedicated analytics tool, forward these same events. Don't add client-side trackers that collect more.

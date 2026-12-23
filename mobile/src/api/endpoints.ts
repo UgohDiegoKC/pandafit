@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  AuthResponse, Break, GenerateResult, NewRecord, NotificationPrefs, Plan, Profile, ProfileInput, Progress,
+  AiAllowance, AuthResponse, Break, GenerateResult, NewRecord, NotificationPrefs, Plan, Profile, ProfileInput, Progress,
   SessionSummary, ThemePreference, UnitSystem, User, WorkoutDetail,
 } from "./types";
 
@@ -15,7 +15,7 @@ export const Api = {
 
   saveProfile: (b: ProfileInput) => api<{ profile: Profile; firstTime: boolean }>("PUT", "/profile", b),
 
-  plan: () => api<{ plan: Plan | null }>("GET", "/plan"),
+  plan: () => api<{ plan: Plan | null; ai: AiAllowance }>("GET", "/plan"),
   generatePlan: (regenerate = false) => api<GenerateResult>("POST", `/plan/generate${regenerate ? "?trigger=regenerate" : ""}`, {}, { timeoutMs: 90_000 }),
   startWorkout: (dayId: string) => api<{ sessionId: string; resumed: boolean }>("POST", `/plan/days/${dayId}/start`, {}),
 

@@ -11,7 +11,7 @@ export default function PlanTab() {
   const c = useColors();
   const { data, error, refreshing, reload } = useFocusedData(() => Api.plan());
   if (!data) return error ? <Screen><ErrorBanner message={error} /><Button title="Retry" onPress={reload} /></Screen> : <Loading />;
-  const plan = data.plan;
+  const { plan, ai } = data;
 
   if (!plan) {
     return (
@@ -62,7 +62,17 @@ export default function PlanTab() {
         <Text variant="muted">{plan.rationale}</Text>
         {plan.safetyNotes.map((n) => <Text key={n} variant="small">• {n}</Text>)}
       </View>
-      <Button title="Rebuild my plan" variant="secondary" onPress={() => router.push("/onboarding/generating?regenerate=1")} />
+      {ai.resetsAt ? (
+        <Text variant="small">{ai.remaining} of {ai.limit} AI plans left this month. Resets {new Date(ai.resetsAt).toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" })}.</Text>
+      ) : ai.remaining > 0 ? (
+        <Text variant="small">You have {ai.remaining} free AI plan to try. Rebuild to use it.</Text>
+      ) : (
+        <Card style={{ gap: space(1) }}>
+          <Text variant="heading">{plan.source === "ai" ? "This was your free AI plan" : "You've used your free AI plan"}</Text>
+          <Text variant="muted">PandaFit Pro members get new AI plans every month.{plan.source === "ai" ? " Rebuilding now replaces this plan with a template." : ""}</Text>
+        </Card>
+      )}
+      <Button title={ai.remaining > 0 ? "Rebuild with AI" : "Rebuild my plan"} disabled={ai.tier === "pro" && ai.remaining === 0} variant="secondary" onPress={() => router.push("/onboarding/generating?regenerate=1")} />
     </Screen>
   );
 }

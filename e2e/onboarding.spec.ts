@@ -30,6 +30,8 @@ test("sign-up → questionnaire → safe plan generated (template fallback witho
 
   await expect(page).toHaveURL(/\/app\/plan\?new=1/, { timeout: 30_000 });
   await expect(page.getByText("Your plan is ready.")).toBeVisible();
+  await expect(page.getByText(/You have 1 free AI plan to try/)).toBeVisible();
+  await expect(page.getByText(/AI coach was unavailable/)).toBeVisible();
   await expect(page.getByText(/doctor or physiotherapist/)).toBeVisible();
   await expect(page.getByText("Barbell Back Squat")).toHaveCount(0); // beginner + back issue → no high-risk barbell lifts
 });

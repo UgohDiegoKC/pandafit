@@ -33,6 +33,9 @@ export interface Plan {
   safetyNotes: string[]; createdAt: string; days: PlanDay[];
 }
 
+/** How many AI plans are left. Pro renews monthly; free accounts get a one-off taste (resetsAt: null). */
+export interface AiAllowance { tier: "free" | "pro"; limit: number; remaining: number; resetsAt: string | null }
+
 export interface GenerateResult { planId: string; source: "ai" | "fallback"; fallbackReason?: string }
 
 export interface WorkoutSet { setNumber: number; weightKg: number; reps: number; completed: boolean }

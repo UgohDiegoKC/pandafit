@@ -241,13 +241,17 @@ export const passwordResetTokens = sqliteTable("password_reset_tokens", {
   usedAt: integer("used_at", { mode: "timestamp_ms" }),
 });
 
-/** AI generation audit log: latency, outcome, and failure reason — no raw profile data stored. */
+/**
+ * AI generation audit log: latency, outcome, and failure reason — no raw profile data stored.
+ * Also the usage ledger for the AI plan allowance (src/lib/plan/allowance.ts): a "pending" row is
+ * written before each model call and settled with the real outcome afterwards.
+ */
 export const aiGenerations = sqliteTable("ai_generations", {
   id: id(),
   userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
   model: text("model"),
   promptVersion: text("prompt_version").notNull(),
-  outcome: text("outcome", { enum: ["success", "invalid_output", "timeout", "error", "no_api_key"] }).notNull(),
+  outcome: text("outcome", { enum: ["pending", "success", "invalid_output", "timeout", "error", "no_api_key"] }).notNull(),
   latencyMs: integer("latency_ms").notNull(),
   inputTokens: integer("input_tokens"),
   outputTokens: integer("output_tokens"),

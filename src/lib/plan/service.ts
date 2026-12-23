@@ -1,7 +1,9 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { InputError } from "@/lib/services/errors";
 import { generateAiPlan, PROMPT_VERSION } from "./ai";
+import { getAiAllowance, reserveAiGeneration, settleAiGeneration } from "./allowance";
 import { generateFallbackPlan } from "./fallback";
 import { applySafety, PlanValidationError } from "./safety";
 import type { PlanDraft, PlannerInput, SafePlan } from "./types";
@@ -16,18 +18,34 @@ export function profileToPlannerInput(p: typeof schema.profiles.$inferSelect): P
 export interface GenerationResult {
   planId: string;
   source: "ai" | "fallback";
+  /** Why the user got a template: an AI outcome, or "limit_reached" when their AI allowance is used up. */
   fallbackReason?: string;
 }
 
 /**
- * Sign-up-triggered generation pipeline:
- *   AI (structured tool output) → zod validation → safety rules → save
- *   any failure ↘ rule-based fallback → safety rules → save
+ * Plan generation pipeline (sign-up and regenerate):
+ *   AI allowance left: AI (structured tool output) → zod validation → safety rules → save
+ *                      any failure ↘ rule-based template → safety rules → save
+ *   none left:         rule-based template → safety rules → save. The model is not called.
+ *
+ * A Pro member at the monthly limit keeps the plan they have (429) rather than having it swapped for a
+ * template. Free users' allowance never renews, so they get a template and can still rebuild freely.
  */
-export async function generatePlanForUser(userId: string): Promise<GenerationResult> {
+export async function generatePlanForUser(user: { id: string; isPro: boolean }): Promise<GenerationResult> {
+  const userId = user.id;
   const profile = await db.query.profiles.findFirst({ where: eq(schema.profiles.userId, userId) });
   if (!profile) throw new Error("Profile not found — complete onboarding first.");
   const input = profileToPlannerInput(profile);
+
+  const reservation = await reserveAiGeneration(user);
+  if (!reservation) {
+    const { resetsAt } = await getAiAllowance(user);
+    if (resetsAt && (await getActivePlan(userId))) {
+      const date = resetsAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+      throw new InputError(`You've used all your AI plans for this month. You get more on ${date}. Your current plan hasn't changed.`, undefined, 429, "ai_limit_reached");
+    }
+    return { planId: await saveTemplatePlan(userId, input), source: "fallback", fallbackReason: "limit_reached" };
+  }
 
   const ai = await generateAiPlan(input);
   let safe: SafePlan | null = null;
@@ -43,19 +61,18 @@ export async function generatePlanForUser(userId: string): Promise<GenerationRes
     }
   }
 
-  await db.insert(schema.aiGenerations).values({
-    userId, model: ai.model ?? null, promptVersion: PROMPT_VERSION, outcome, latencyMs: ai.latencyMs,
-    inputTokens: ai.inputTokens ?? null, outputTokens: ai.outputTokens ?? null, error: error ?? null,
-  });
+  await settleAiGeneration(reservation, ai, outcome, error);
 
   if (safe) {
     const planId = await savePlan(userId, safe, { source: "ai", model: ai.model ?? null });
     return { planId, source: "ai" };
   }
 
-  const fallback = applySafety(generateFallbackPlan(input), input);
-  const planId = await savePlan(userId, fallback, { source: "fallback", model: null });
-  return { planId, source: "fallback", fallbackReason: outcome };
+  return { planId: await saveTemplatePlan(userId, input), source: "fallback", fallbackReason: outcome };
+}
+
+function saveTemplatePlan(userId: string, input: PlannerInput) {
+  return savePlan(userId, applySafety(generateFallbackPlan(input), input), { source: "fallback", model: null });
 }
 
 export async function savePlan(userId: string, plan: SafePlan, meta: { source: "ai" | "fallback" | "edited"; model: string | null }) {

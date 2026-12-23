@@ -10,7 +10,7 @@ export default async function Landing() {
   if (user) redirect(user.onboardedAt ? "/app" : "/onboarding");
 
   const features = [
-    { Icon: Sparkles, title: "A plan built for you", body: "Tell us your goal, schedule and session length. PandaFit's AI coach designs your week in seconds." },
+    { Icon: Sparkles, title: "A plan built for you", body: "Tell us your goal, schedule and session length. Your first plan is designed by our AI coach, free, in seconds." },
     { Icon: Dumbbell, title: "Log every set, calmly", body: "Sets, reps, weight and rest timers in one tap — with last time and your best always in view." },
     { Icon: Flame, title: "Streaks that respect rest", body: "Weekly streaks, planned breaks that don't punish you, and a nudge when it's time to come back." },
     { Icon: LineChart, title: "See the progress", body: "Personal records, weekly volume and a full history of every workout." },
@@ -33,7 +33,7 @@ export default async function Landing() {
             Form matters.<br />Reps count.<br /><span className="text-accent-ink">Plans fit you.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg text-muted">
-            Your personal gym program, generated from your goals and schedule — then logged, tracked and adjusted as you get stronger.
+            Your personal gym program, built from your goals and schedule — then logged, tracked and adjusted as you get stronger.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/sign-up" className="btn-primary px-7 text-base">Build my plan</Link>

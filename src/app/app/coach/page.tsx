@@ -17,7 +17,7 @@ export default async function CoachPage() {
         <div className="card p-6">
           <Crown className="text-accent-ink" aria-hidden />
           <h2 className="mt-3 text-xl font-bold">A real coach in your corner</h2>
-          <p className="mt-2 text-sm text-muted">PandaFit Pro members book weekly or bi-weekly video check-ins with a coach to review form, progress and the plan.</p>
+          <p className="mt-2 text-sm text-muted">PandaFit Pro members book weekly or bi-weekly video check-ins with a coach to review form, progress and the plan. Pro also includes 10 AI workout plans a month.</p>
           <p className="mt-4 rounded-xl bg-surface-2 p-3 text-xs text-muted">Pro is invite-only during the beta. Ask the PandaFit team to upgrade your account.</p>
         </div>
       </div>
