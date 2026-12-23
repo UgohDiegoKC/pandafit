@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { issueToken } from "@/lib/auth";
+import { generateFallbackPlan } from "@/lib/plan/fallback";
+import type { PlannerInput } from "@/lib/plan/types";
+import { makeUser, resetDb } from "./helpers";
+
+const ai = vi.hoisted(() => ({ generateAiPlan: vi.fn() }));
+vi.mock("@/lib/plan/ai", async (orig) => ({ ...(await orig<typeof import("@/lib/plan/ai")>()), generateAiPlan: ai.generateAiPlan }));
+
+import { POST as generate } from "@/app/api/v1/plan/generate/route";
+import { AI_ATTEMPTS_PER_MONTH, AI_PLANS_PER_MONTH, getAiAllowance, monthWindow, reserveAiGeneration } from "@/lib/plan/allowance";
+import { generatePlanForUser, getActivePlan } from "@/lib/plan/service";
+
+const ok = async (input: PlannerInput) => ({ outcome: "success", draft: generateFallbackPlan(input), model: "test-model", latencyMs: 5, inputTokens: 3000, outputTokens: 2500 });
+const timeout = async () => ({ outcome: "timeout", model: "test-model", latencyMs: 25_000, error: "timed out" });
+const rows = (userId: string) => db.select().from(schema.aiGenerations).where(eq(schema.aiGenerations.userId, userId));
+
+type Outcome = (typeof schema.aiGenerations.$inferInsert)["outcome"];
+async function addUsage(userId: string, n: number, outcome: Outcome, createdAt = new Date()) {
+  await db.insert(schema.aiGenerations).values(Array.from({ length: n }, () => ({ userId, promptVersion: "t", outcome, latencyMs: 1, createdAt })));
+}
+
+describe("AI plans are a capped Pro feature", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await db.delete(schema.aiGenerations);
+    ai.generateAiPlan.mockReset().mockImplementation(ok);
+  });
+
+  it("gives free users a template without calling the model", async () => {
+    const id = await makeUser({ gymDays: [1, 3] });
+    const r = await generatePlanForUser({ id, isPro: false });
+    expect(r).toMatchObject({ source: "fallback" });
+    expect(r.fallbackReason).toBeUndefined();
+    expect(ai.generateAiPlan).not.toHaveBeenCalled();
+    expect(await rows(id)).toHaveLength(0);
+    expect(await reserveAiGeneration(id)).toBeNull();
+  });
+
+  it("gives Pro members an AI plan and records its tokens", async () => {
+    const id = await makeUser({ gymDays: [1, 3], isPro: true });
+    expect((await generatePlanForUser({ id, isPro: true })).source).toBe("ai");
+    expect((await getActivePlan(id))!.source).toBe("ai");
+    expect(await rows(id)).toMatchObject([{ outcome: "success", inputTokens: 3000, outputTokens: 2500, model: "test-model" }]);
+    expect(await getAiAllowance({ id, isPro: true })).toMatchObject({ included: true, remaining: AI_PLANS_PER_MONTH - 1 });
+  });
+
+  it("returns 429 at the limit and leaves the current plan alone", async () => {
+    const id = await makeUser({ gymDays: [1, 3], isPro: true });
+    const before = (await getActivePlan(id))!.id;
+    await addUsage(id, AI_PLANS_PER_MONTH, "success");
+    const req = new Request("http://test.local/api/v1/plan/generate?trigger=regenerate", { method: "POST", headers: { authorization: `Bearer ${await issueToken(id)}` } });
+    const res = await generate(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: "ai_limit_reached", message: expect.stringContaining("hasn't changed") });
+    expect(ai.generateAiPlan).not.toHaveBeenCalled();
+    expect((await getActivePlan(id))!.id).toBe(before);
+  });
+
+  it("still gives a template to a member at the limit who has no plan", async () => {
+    const id = await makeUser({ gymDays: [1, 3], isPro: true });
+    await db.delete(schema.plans).where(eq(schema.plans.userId, id));
+    await addUsage(id, AI_PLANS_PER_MONTH, "success");
+    expect(await generatePlanForUser({ id, isPro: true })).toMatchObject({ source: "fallback", fallbackReason: "limit_reached" });
+  });
+
+  it("doesn't use up a plan on failure, but caps total attempts", async () => {
+    ai.generateAiPlan.mockImplementation(timeout);
+    const id = await makeUser({ gymDays: [1, 3], isPro: true });
+    expect(await generatePlanForUser({ id, isPro: true })).toMatchObject({ source: "fallback", fallbackReason: "timeout" });
+    expect((await getAiAllowance({ id, isPro: true })).remaining).toBe(AI_PLANS_PER_MONTH);
+    await addUsage(id, AI_ATTEMPTS_PER_MONTH - 1, "timeout");
+    expect((await getAiAllowance({ id, isPro: true })).remaining).toBe(0);
+    expect(await reserveAiGeneration(id)).toBeNull();
+  });
+
+  it("lets parallel requests claim only what is left", async () => {
+    const id = await makeUser({ gymDays: [1], isPro: true });
+    await addUsage(id, AI_PLANS_PER_MONTH - 1, "success");
+    const claims = await Promise.all(Array.from({ length: 5 }, () => reserveAiGeneration(id)));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("resets each month, ignores calls with no API key, and releases cut-off calls", async () => {
+    const id = await makeUser({ gymDays: [1], isPro: true });
+    const now = new Date("2026-12-23T12:00:00Z");
+    const { start, end } = monthWindow(now);
+    expect(end.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    await addUsage(id, AI_PLANS_PER_MONTH, "success", new Date(start.getTime() - 1));
+    await addUsage(id, AI_ATTEMPTS_PER_MONTH, "no_api_key", now);
+    await addUsage(id, 1, "pending", new Date(now.getTime() - 10 * 60_000));
+    expect((await getAiAllowance({ id, isPro: true }, now)).remaining).toBe(AI_PLANS_PER_MONTH);
+    await addUsage(id, 1, "pending", now);
+    expect((await getAiAllowance({ id, isPro: true }, now)).remaining).toBe(AI_PLANS_PER_MONTH - 1);
+  });
+});

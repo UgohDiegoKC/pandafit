@@ -4,7 +4,7 @@ AI-powered gym coach. This repo holds the **backend** (Next.js: API, AI plans, r
 
 Roadmap: Phase 1 iOS app · Phase 2 Apple Watch app · Phase 3 Android app. The apps call the `/api/v1` JSON API (`src/app/api/v1`, Bearer token auth).
 
-Sign up → answer a short questionnaire → an AI coach builds a weekly plan (validated, safety-checked, with a template fallback) → log sets with rest timers → track PRs, streaks, breaks and history. Pro members book weekly or bi-weekly coach check-ins. Gym-day, break-ending and check-in reminders go out by browser push and email, respecting quiet hours. Yellow-on-black, dark-first, with a Light/Dark/System switch saved to the account.
+Sign up → answer a short questionnaire → get a safety-checked weekly plan (designed by an AI coach for Pro members, from templates on the free tier) → log sets with rest timers → track PRs, streaks, breaks and history. Pro members get 10 AI plans a month and book weekly or bi-weekly coach check-ins. Gym-day, break-ending and check-in reminders go out by browser push and email, respecting quiet hours. Yellow-on-black, dark-first, with a Light/Dark/System switch saved to the account.
 
 ## Quick start
 
@@ -72,7 +72,7 @@ src/
     services/          account, profile, workouts, breaks: shared by web server actions and /api/v1
     api/http.ts        Bearer auth + JSON error helpers for /api/v1
     catalog.ts         standard-gym exercise catalog (the only exercises the AI may use)
-    plan/              ai.ts · safety.ts · fallback.ts · service.ts · types.ts
+    plan/              ai.ts · allowance.ts (Pro AI limits) · safety.ts · fallback.ts · service.ts · types.ts
     progress.ts        streaks, PR detection, activity grid (pure, tested)
     notify/            reminder planner (pure) · delivery job · web push
     coach.ts           availability + booking rules

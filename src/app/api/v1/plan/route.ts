@@ -1,14 +1,16 @@
 import { json, withUser } from "@/lib/api/http";
 import { getExercise, isTimed } from "@/lib/catalog";
+import { getAiAllowance } from "@/lib/plan/allowance";
 import { getActivePlan } from "@/lib/plan/service";
 
 export const runtime = "nodejs";
 
-/** GET /api/v1/plan → {plan} with days and exercises (exercise names included), or {plan: null}. */
+/** GET /api/v1/plan → {plan, ai}. plan has days and exercises (names included), or is null. ai is the AI-plan allowance {included, limit, remaining, resetsAt}. */
 export const GET = withUser(async (_req, user) => {
-  const plan = await getActivePlan(user.id);
-  if (!plan) return json({ plan: null });
+  const [plan, ai] = await Promise.all([getActivePlan(user.id), getAiAllowance(user)]);
+  if (!plan) return json({ plan: null, ai });
   return json({
+    ai,
     plan: {
       id: plan.id, name: plan.name, summary: plan.summary, rationale: plan.rationale, source: plan.source,
       safetyNotes: plan.safetyNotes, createdAt: plan.createdAt,

@@ -5,9 +5,10 @@ import { generatePlanForUser } from "@/lib/plan/service";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** POST /api/v1/plan/generate[?trigger=regenerate] → {planId, source, fallbackReason?}. Can take up to ~60s. */
+/** POST /api/v1/plan/generate[?trigger=regenerate] → {planId, source, fallbackReason?}. Can take up to ~60s.
+ *  AI for Pro, template for free. 429 `ai_limit_reached` when a Pro member is out of AI plans; their plan is unchanged. */
 export const POST = withUser(async (req, user) => {
-  const result = await generatePlanForUser(user.id);
+  const result = await generatePlanForUser(user);
   const trigger = new URL(req.url).searchParams.get("trigger") === "regenerate" ? "regenerate" : "signup";
   await track("plan_generated", user.id, { source: result.source, trigger, client: "app", ...(result.fallbackReason ? { fallbackReason: result.fallbackReason } : {}) });
   return json(result);

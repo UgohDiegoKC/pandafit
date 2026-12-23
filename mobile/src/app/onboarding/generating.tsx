@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { ApiError } from "@/api/client";
 import { Api } from "@/api/endpoints";
+import { useAuth } from "@/auth/AuthProvider";
 import { Button, Row, Screen, Text } from "@/components/ui";
 import { radius, space, useColors } from "@/components/theme";
 
@@ -16,10 +18,12 @@ const STAGES = [
 
 export default function Generating() {
   const regenerate = useLocalSearchParams<{ regenerate?: string }>().regenerate === "1";
+  const isPro = useAuth().user?.isPro ?? false;
   const c = useColors();
   const [stage, setStage] = useState(0);
-  const [status, setStatus] = useState<"running" | "done" | "error">("running");
-  const [fallback, setFallback] = useState(false);
+  const [status, setStatus] = useState<"running" | "done" | "error" | "limit">("running");
+  const [fallbackReason, setFallbackReason] = useState<string | undefined>();
+  const [limitMessage, setLimitMessage] = useState("");
   const started = useRef(false);
 
   const run = useCallback(async () => {
@@ -28,11 +32,14 @@ export default function Generating() {
     const timer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 2)), 1800);
     try {
       const r = await Api.generatePlan(regenerate);
-      setFallback(r.source === "fallback");
+      setFallbackReason(r.fallbackReason);
       setStage(STAGES.length - 1);
       setStatus("done");
-    } catch {
-      setStatus("error");
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "ai_limit_reached") {
+        setLimitMessage(e.message);
+        setStatus("limit");
+      } else setStatus("error");
     } finally {
       clearInterval(timer);
     }
@@ -50,15 +57,21 @@ export default function Generating() {
         <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="sparkles" size={26} color={c.onAccent} />
         </View>
-        <Text variant="title">{status === "error" ? "We hit a snag" : status === "done" ? "Your plan is ready" : regenerate ? "Rebuilding your plan" : "Building your plan"}</Text>
+        <Text variant="title">{status === "limit" ? "No AI plans left this month" : status === "error" ? "We hit a snag" : status === "done" ? "Your plan is ready" : regenerate ? "Rebuilding your plan" : "Building your plan"}</Text>
         <Text variant="muted">
-          {status === "error"
-            ? "We couldn't reach the plan builder. Your answers are saved, so you can try again."
-            : fallback
-              ? "We used our template planner this time. It follows the same safety rules, and you can rebuild it later."
-              : "Your coach is using your answers to design a week that fits your goal, schedule and experience."}
+          {status === "limit"
+            ? limitMessage
+            : status === "error"
+              ? "We couldn't reach the plan builder. Your answers are saved, so you can try again."
+              : fallbackReason === "limit_reached"
+                ? "You've used this month's AI plans, so we used our template planner. It follows the same safety rules."
+                : fallbackReason
+                  ? "We used our template planner this time. It follows the same safety rules, and it didn't use up one of your AI plans."
+                  : !isPro
+                    ? "We're matching a proven template to your goal, schedule and experience."
+                    : "Your AI coach is using your answers to design a week that fits your goal, schedule and experience."}
         </Text>
-        <View style={{ gap: space(3) }}>
+        {status !== "limit" && <View style={{ gap: space(3) }}>
           {STAGES.map((s, i) => {
             const done = status === "done" || i < stage;
             const active = status === "running" && i === stage;
@@ -69,10 +82,10 @@ export default function Generating() {
               </Row>
             );
           })}
-        </View>
+        </View>}
       </View>
       {status === "error" && <Button title="Try again" onPress={run} />}
-      {status === "done" && <Button title="See my plan" onPress={() => router.replace("/plan")} />}
+      {(status === "done" || status === "limit") && <Button title={status === "limit" ? "Back to my plan" : "See my plan"} onPress={() => router.replace("/plan")} />}
     </Screen>
   );
 }

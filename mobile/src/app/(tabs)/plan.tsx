@@ -11,7 +11,7 @@ export default function PlanTab() {
   const c = useColors();
   const { data, error, refreshing, reload } = useFocusedData(() => Api.plan());
   if (!data) return error ? <Screen><ErrorBanner message={error} /><Button title="Retry" onPress={reload} /></Screen> : <Loading />;
-  const plan = data.plan;
+  const { plan, ai } = data;
 
   if (!plan) {
     return (
@@ -62,7 +62,12 @@ export default function PlanTab() {
         <Text variant="muted">{plan.rationale}</Text>
         {plan.safetyNotes.map((n) => <Text key={n} variant="small">• {n}</Text>)}
       </View>
-      <Button title="Rebuild my plan" variant="secondary" onPress={() => router.push("/onboarding/generating?regenerate=1")} />
+      <Text variant="small">
+        {ai.included
+          ? `${ai.remaining} of ${ai.limit} AI plans left this month. Resets ${new Date(ai.resetsAt).toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" })}.`
+          : `AI-built plans are part of PandaFit Pro.${plan.source === "ai" ? " Rebuilding replaces this AI plan with a template plan." : ""}`}
+      </Text>
+      <Button title={ai.included ? "Rebuild with AI" : "Rebuild my plan"} disabled={ai.included && ai.remaining === 0} variant="secondary" onPress={() => router.push("/onboarding/generating?regenerate=1")} />
     </Screen>
   );
 }

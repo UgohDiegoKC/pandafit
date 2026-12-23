@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { uniqueEmail } from "./helpers";
 
-test("sign-up → questionnaire → safe plan generated (template fallback without API key)", async ({ page }) => {
+test("sign-up → questionnaire → safe plan generated (free accounts get a template)", async ({ page }) => {
   await page.goto("/sign-up");
   await page.getByLabel("Name").fill("Ada");
   await page.getByLabel("Email").fill(uniqueEmail());
@@ -30,6 +30,8 @@ test("sign-up → questionnaire → safe plan generated (template fallback witho
 
   await expect(page).toHaveURL(/\/app\/plan\?new=1/, { timeout: 30_000 });
   await expect(page.getByText("Your plan is ready.")).toBeVisible();
+  await expect(page.getByText(/AI-built plans are part of PandaFit Pro/)).toBeVisible();
+  await expect(page.getByText(/AI coach was unavailable/)).toHaveCount(0); // a template is the free plan, not a failure
   await expect(page.getByText(/doctor or physiotherapist/)).toBeVisible();
   await expect(page.getByText("Barbell Back Squat")).toHaveCount(0); // beginner + back issue → no high-risk barbell lifts
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { getAiAllowance } from "@/lib/plan/allowance";
 import { getActivePlan } from "@/lib/plan/service";
 import { getExercise } from "@/lib/catalog";
 import { WEEKDAY_LONG, WEEKDAY_SHORT } from "@/lib/plan/types";
@@ -14,7 +15,7 @@ const SOURCE: Record<string, string> = { ai: "AI-generated", fallback: "Template
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ new?: string; fallback?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const plan = await getActivePlan(user.id);
+  const [plan, ai] = await Promise.all([getActivePlan(user.id), getAiAllowance(user)]);
   if (!plan) return <EmptyState title="No plan yet" body="Generate a plan from your profile." action={<Link className="btn-primary" href="/onboarding/generating">Generate plan</Link>} />;
 
   const trainingDays = new Set(plan.days.map((d) => d.weekday));
@@ -26,7 +27,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <Sparkles className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
           <div className="text-sm">
             <b>Your plan is ready.</b> Review it below — you can edit any day, swap exercises, or regenerate the whole plan.
-            {sp.fallback && <span className="block text-muted">Built from our templates because the AI coach was unavailable.</span>}
+            {sp.fallback && <span className="block text-muted">{sp.fallback === "limit" ? "Built from our templates because you've used this month's AI plans." : "Built from our templates because the AI coach was unavailable. This didn't use up one of your AI plans."}</span>}
           </div>
         </div>
       )}
@@ -37,8 +38,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <Badge tone="accent">{SOURCE[plan.source]}</Badge>
         <Badge>{plan.days.length} days / week</Badge>
         <Link href="/app/profile#training" className="ml-auto text-sm text-muted hover:text-fg">Edit answers</Link>
-        <Link href="/onboarding/generating?regenerate=1" className="btn-secondary py-2"><RefreshCw size={14} aria-hidden /> Regenerate</Link>
+        {(!ai.included || ai.remaining > 0) && <Link href="/onboarding/generating?regenerate=1" className="btn-secondary py-2"><RefreshCw size={14} aria-hidden /> Regenerate{ai.included ? " with AI" : ""}</Link>}
       </div>
+      <p className="text-xs text-muted">
+        {ai.included
+          ? `${ai.remaining} of ${ai.limit} AI plans left this month. Resets ${ai.resetsAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}.`
+          : `AI-built plans are part of PandaFit Pro, which is invite-only during the beta.${plan.source === "ai" ? " Regenerating replaces this AI plan with a template plan." : ""}`}
+      </p>
 
       <div className="grid grid-cols-7 gap-1.5" aria-label="Week overview">
         {WEEKDAY_SHORT.map((d, i) => (

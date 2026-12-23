@@ -33,6 +33,9 @@ export interface Plan {
   safetyNotes: string[]; createdAt: string; days: PlanDay[];
 }
 
+/** AI plans are a Pro feature with a monthly allowance. Free accounts have included: false. */
+export interface AiAllowance { included: boolean; limit: number; remaining: number; resetsAt: string }
+
 export interface GenerateResult { planId: string; source: "ai" | "fallback"; fallbackReason?: string }
 
 export interface WorkoutSet { setNumber: number; weightKg: number; reps: number; completed: boolean }

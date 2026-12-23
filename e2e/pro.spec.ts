@@ -29,6 +29,13 @@ test("Pro member books, reschedules and cancels check-ins; coach sees the bookin
   await expect(page.getByRole("status")).toContainText(/Cancelled \d/);
 });
 
+test("Pro member sees their AI plan allowance", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/app/plan");
+  await expect(page.getByText(/\d+ of 10 AI plans left this month/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Regenerate with AI" })).toBeVisible();
+});
+
 test("admin can toggle Pro and sees the funnel and outbox", async ({ page }) => {
   await signIn(page);
   await page.goto("/admin");
