@@ -25,8 +25,8 @@ The web UI uses server actions for convenience. Everything the mobile apps need 
 questionnaire ─► saveProfile (zod + plausibility bounds, consent timestamp)
              ─► /onboarding/generating ─► POST /api/plan/generate
                    │
-                   ├─ free account? ───────► generateFallbackPlan() ─► applySafety() (model never called)
-                   ├─ reserveAiGeneration() Pro only; claims one call from the monthly allowance
+                   ├─ reserveAiGeneration() claims one call from the user's AI allowance
+                   │      └─ none left ────► generateFallbackPlan() ─► applySafety() (Pro with a plan: 429 instead)
                    ├─ generateAiPlan()      tool call, catalog-only slugs, 25s timeout, 1 retry
                    ├─ planDraftSchema       zod validation of the tool input
                    ├─ applySafety()         deterministic rules (below)
@@ -35,13 +35,18 @@ questionnaire ─► saveProfile (zod + plausibility bounds, consent timestamp)
                    └─ savePlan()            archives previous plan, stores days/exercises
 ```
 
-**Pro and the AI allowance (`src/lib/plan/allowance.ts`)** — AI plans cost model tokens, so only Pro members get them, capped per UTC calendar month:
+**AI allowance (`src/lib/plan/allowance.ts`)** — AI plans cost model tokens, so every account is capped (`AI_LIMITS`):
 
-- 10 AI plans. A failed attempt gives the member a template and doesn't use one up.
-- 20 model calls of any outcome, so repeated failures can't run up the bill.
+| | AI plans | Model calls of any outcome | Renews |
+| --- | --- | --- | --- |
+| Free | 1 | 3 | never |
+| Pro | 10 | 20 | each UTC calendar month |
+
+- A failed attempt gives the user a template and doesn't use up a plan. The call cap stops repeated failures running up the bill.
 - The check and the claim are one SQL statement on `ai_generations`, so parallel requests can't exceed the cap.
-- At the limit, regenerating returns 429 `ai_limit_reached` and leaves the current plan alone. A member with no plan at all gets a template.
-- Free users who already have an AI plan keep it until they regenerate.
+- Pro at the limit: regenerating returns 429 `ai_limit_reached` and leaves the current plan alone. With no plan at all, they get a template.
+- Free at the limit: regenerating gives a template, after a warning if it would replace their AI plan.
+- AI plans generated before the cap existed count, so existing free users keep their plan but get no new one.
 
 **What the model sees:** age, sex, height, weight, goal, experience, gym weekdays, session length, and the limitations text the user chose to share. Never name, email or IDs. Prompt version is stored on each plan (`plan-v1.x`) so model/prompt changes can be compared.
 

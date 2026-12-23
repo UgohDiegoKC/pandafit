@@ -15,7 +15,7 @@ const STAGES = [
 
 type Status = "running" | "done" | "error" | "limit";
 
-export function Generator({ regenerate, isPro }: { regenerate: boolean; isPro: boolean }) {
+export function Generator({ regenerate, withAi }: { regenerate: boolean; withAi: boolean }) {
   const router = useRouter();
   const [stage, setStage] = useState(0);
   const [status, setStatus] = useState<Status>("running");
@@ -67,7 +67,7 @@ export function Generator({ regenerate, isPro }: { regenerate: boolean; isPro: b
           ? limitMessage
           : status === "error"
           ? "We couldn't reach the plan builder. Your answers are saved — try again."
-          : isPro
+          : withAi
             ? "Your AI coach is using your answers to design a week that fits your goal, schedule and experience."
             : "We're matching a proven template to your goal, schedule and experience."}
       </p>

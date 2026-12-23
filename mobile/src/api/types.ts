@@ -33,8 +33,8 @@ export interface Plan {
   safetyNotes: string[]; createdAt: string; days: PlanDay[];
 }
 
-/** AI plans are a Pro feature with a monthly allowance. Free accounts have included: false. */
-export interface AiAllowance { included: boolean; limit: number; remaining: number; resetsAt: string }
+/** How many AI plans are left. Pro renews monthly; free accounts get a one-off taste (resetsAt: null). */
+export interface AiAllowance { tier: "free" | "pro"; limit: number; remaining: number; resetsAt: string | null }
 
 export interface GenerateResult { planId: string; source: "ai" | "fallback"; fallbackReason?: string }
 

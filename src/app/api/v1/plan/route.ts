@@ -5,7 +5,7 @@ import { getActivePlan } from "@/lib/plan/service";
 
 export const runtime = "nodejs";
 
-/** GET /api/v1/plan → {plan, ai}. plan has days and exercises (names included), or is null. ai is the AI-plan allowance {included, limit, remaining, resetsAt}. */
+/** GET /api/v1/plan → {plan, ai}. plan has days and exercises (names included), or is null. ai is the AI-plan allowance {tier, limit, remaining, resetsAt}; resetsAt is null for free accounts. */
 export const GET = withUser(async (_req, user) => {
   const [plan, ai] = await Promise.all([getActivePlan(user.id), getAiAllowance(user)]);
   if (!plan) return json({ plan: null, ai });

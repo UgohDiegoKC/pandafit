@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { ApiError } from "@/api/client";
 import { Api } from "@/api/endpoints";
-import { useAuth } from "@/auth/AuthProvider";
 import { Button, Row, Screen, Text } from "@/components/ui";
 import { radius, space, useColors } from "@/components/theme";
 
@@ -18,7 +17,6 @@ const STAGES = [
 
 export default function Generating() {
   const regenerate = useLocalSearchParams<{ regenerate?: string }>().regenerate === "1";
-  const isPro = useAuth().user?.isPro ?? false;
   const c = useColors();
   const [stage, setStage] = useState(0);
   const [status, setStatus] = useState<"running" | "done" | "error" | "limit">("running");
@@ -64,12 +62,10 @@ export default function Generating() {
             : status === "error"
               ? "We couldn't reach the plan builder. Your answers are saved, so you can try again."
               : fallbackReason === "limit_reached"
-                ? "You've used this month's AI plans, so we used our template planner. It follows the same safety rules."
+                ? "You've used your AI plans, so we used our template planner. It follows the same safety rules."
                 : fallbackReason
-                  ? "We used our template planner this time. It follows the same safety rules, and it didn't use up one of your AI plans."
-                  : !isPro
-                    ? "We're matching a proven template to your goal, schedule and experience."
-                    : "Your AI coach is using your answers to design a week that fits your goal, schedule and experience."}
+                  ? "We used our template planner this time. It follows the same safety rules, and it didn't use up an AI plan."
+                  : "We're using your answers to design a week that fits your goal, schedule and experience."}
         </Text>
         {status !== "limit" && <View style={{ gap: space(3) }}>
           {STAGES.map((s, i) => {

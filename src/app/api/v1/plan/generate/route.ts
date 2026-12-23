@@ -6,7 +6,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** POST /api/v1/plan/generate[?trigger=regenerate] → {planId, source, fallbackReason?}. Can take up to ~60s.
- *  AI for Pro, template for free. 429 `ai_limit_reached` when a Pro member is out of AI plans; their plan is unchanged. */
+ *  Uses AI, or a template (fallbackReason `limit_reached`) once a free user's AI plan is used.
+ *  429 `ai_limit_reached` when a Pro member is out of AI plans for the month; their plan is unchanged. */
 export const POST = withUser(async (req, user) => {
   const result = await generatePlanForUser(user);
   const trigger = new URL(req.url).searchParams.get("trigger") === "regenerate" ? "regenerate" : "signup";

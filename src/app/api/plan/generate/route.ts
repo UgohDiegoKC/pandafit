@@ -7,7 +7,7 @@ import { InputError } from "@/lib/services/errors";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** POST /api/plan/generate — (re)generate the signed-in user's plan: AI for Pro, template for free. 429 when a Pro member is out of AI plans. */
+/** POST /api/plan/generate — (re)generate the signed-in user's plan with AI, or from a template once a free user's AI plan is used. 429 when a Pro member is out for the month. */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

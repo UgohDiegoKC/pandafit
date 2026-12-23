@@ -18,18 +18,18 @@ export function profileToPlannerInput(p: typeof schema.profiles.$inferSelect): P
 export interface GenerationResult {
   planId: string;
   source: "ai" | "fallback";
-  /** Why a Pro member got a template plan. Absent for free accounts, where the template is the product. */
+  /** Why the user got a template: an AI outcome, or "limit_reached" when their AI allowance is used up. */
   fallbackReason?: string;
 }
 
 /**
  * Plan generation pipeline (sign-up and regenerate):
- *   Pro:  AI (structured tool output) → zod validation → safety rules → save
- *         any failure ↘ rule-based template → safety rules → save
- *   Free: rule-based template → safety rules → save. The model is never called.
+ *   AI allowance left: AI (structured tool output) → zod validation → safety rules → save
+ *                      any failure ↘ rule-based template → safety rules → save
+ *   none left:         rule-based template → safety rules → save. The model is not called.
  *
- * A Pro member with no AI plans left this month keeps the plan they have (429) rather than having it
- * swapped for a template. If they have no plan at all, they get the template so they can train.
+ * A Pro member at the monthly limit keeps the plan they have (429) rather than having it swapped for a
+ * template. Free users' allowance never renews, so they get a template and can still rebuild freely.
  */
 export async function generatePlanForUser(user: { id: string; isPro: boolean }): Promise<GenerationResult> {
   const userId = user.id;
@@ -37,12 +37,10 @@ export async function generatePlanForUser(user: { id: string; isPro: boolean }):
   if (!profile) throw new Error("Profile not found — complete onboarding first.");
   const input = profileToPlannerInput(profile);
 
-  if (!user.isPro) return { planId: await saveTemplatePlan(userId, input), source: "fallback" };
-
-  const reservation = await reserveAiGeneration(userId);
+  const reservation = await reserveAiGeneration(user);
   if (!reservation) {
-    if (await getActivePlan(userId)) {
-      const { resetsAt } = await getAiAllowance(user);
+    const { resetsAt } = await getAiAllowance(user);
+    if (resetsAt && (await getActivePlan(userId))) {
       const date = resetsAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
       throw new InputError(`You've used all your AI plans for this month. You get more on ${date}. Your current plan hasn't changed.`, undefined, 429, "ai_limit_reached");
     }

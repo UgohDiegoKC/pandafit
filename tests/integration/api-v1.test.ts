@@ -95,7 +95,7 @@ describe("mobile API v1 (integration)", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.firstTime).toBe(true);
     expect(saved.body.profile.gymDays).toEqual([1, 3, 5]);
-    expect((await call(plan.GET as Handler, { token })).body).toMatchObject({ plan: null, ai: { included: false, remaining: 0 } });
+    expect((await call(plan.GET as Handler, { token })).body).toMatchObject({ plan: null, ai: { tier: "free", limit: 1, remaining: 1, resetsAt: null } });
   });
 
   it("runs the core loop: plan → start → log → complete → progress", async () => {

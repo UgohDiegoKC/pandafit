@@ -10,7 +10,7 @@ export default async function Landing() {
   if (user) redirect(user.onboardedAt ? "/app" : "/onboarding");
 
   const features = [
-    { Icon: Sparkles, title: "A plan built for you", body: "Tell us your goal, schedule and session length. Get a safety-checked week in seconds, or have the AI coach design it with Pro." },
+    { Icon: Sparkles, title: "A plan built for you", body: "Tell us your goal, schedule and session length. Your first plan is designed by our AI coach, free, in seconds." },
     { Icon: Dumbbell, title: "Log every set, calmly", body: "Sets, reps, weight and rest timers in one tap — with last time and your best always in view." },
     { Icon: Flame, title: "Streaks that respect rest", body: "Weekly streaks, planned breaks that don't punish you, and a nudge when it's time to come back." },
     { Icon: LineChart, title: "See the progress", body: "Personal records, weekly volume and a full history of every workout." },

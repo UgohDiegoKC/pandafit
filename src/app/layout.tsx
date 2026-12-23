@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "PandaFit — your AI gym coach", template: "%s · PandaFit" },
-  description: "Personalised workout plans, AI coaching with Pro, simple set logging, streaks and progress.",
+  description: "Personalised AI workout plans, simple set logging, streaks and progress.",
 };
 
 export const viewport: Viewport = {

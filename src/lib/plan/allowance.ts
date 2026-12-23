@@ -4,24 +4,30 @@ import { db, schema } from "@/db";
 import { PROMPT_VERSION, type AiOutcome, type AiResult } from "./ai";
 
 /**
- * AI plans are a Pro feature because every one costs model tokens. This caps that cost per member.
- * Two limits, both per UTC calendar month:
- *  - plans:    AI plans a member can receive. Failed attempts don't use one up.
+ * Every AI plan costs model tokens, so each account has an allowance:
+ *   Pro:  per UTC calendar month.
+ *   Free: for the lifetime of the account, enough to see what Pro is like.
+ *
+ *  - plans:    AI plans the user can receive. Failed attempts don't use one up.
  *  - attempts: model calls of any outcome, so repeated failures can't run up the bill either.
  */
-export const AI_PLANS_PER_MONTH = 10;
-export const AI_ATTEMPTS_PER_MONTH = 20;
+export const AI_LIMITS = {
+  pro: { plans: 10, attempts: 20 },
+  free: { plans: 1, attempts: 3 },
+} as const;
 
 /** A call still "pending" after this long was cut off (the route's maxDuration is 60s), so it produced no plan. */
 const PENDING_TTL_MS = 5 * 60_000;
 
 export interface AiAllowance {
-  /** false for free accounts, which get template plans. */
-  included: boolean;
+  tier: "free" | "pro";
   limit: number;
   remaining: number;
-  resetsAt: Date;
+  /** null for free accounts: their allowance never renews. */
+  resetsAt: Date | null;
 }
+
+type Account = { id: string; isPro: boolean };
 
 export function monthWindow(now = new Date()) {
   return {
@@ -35,29 +41,34 @@ const plansUsed = (now: Date) =>
   sql<number>`coalesce(sum(case when ${g.outcome} = 'success' or (${g.outcome} = 'pending' and ${g.createdAt} > ${now.getTime() - PENDING_TTL_MS}) then 1 else 0 end), 0)`;
 const attemptsUsed = sql<number>`coalesce(sum(case when ${g.outcome} <> 'no_api_key' then 1 else 0 end), 0)`;
 
-export async function getAiAllowance(user: { id: string; isPro: boolean }, now = new Date()): Promise<AiAllowance> {
+function policy(user: Account, now: Date) {
+  if (!user.isPro) return { tier: "free" as const, ...AI_LIMITS.free, since: new Date(0), resetsAt: null };
   const { start, end } = monthWindow(now);
-  if (!user.isPro) return { included: false, limit: 0, remaining: 0, resetsAt: end };
-  const [u] = await db.select({ plans: plansUsed(now), attempts: attemptsUsed }).from(g).where(and(eq(g.userId, user.id), gte(g.createdAt, start)));
-  const remaining = Math.max(0, Math.min(AI_PLANS_PER_MONTH - Number(u.plans), AI_ATTEMPTS_PER_MONTH - Number(u.attempts)));
-  return { included: true, limit: AI_PLANS_PER_MONTH, remaining, resetsAt: end };
+  return { tier: "pro" as const, ...AI_LIMITS.pro, since: start, resetsAt: end };
+}
+
+export async function getAiAllowance(user: Account, now = new Date()): Promise<AiAllowance> {
+  const p = policy(user, now);
+  const [u] = await db.select({ plans: plansUsed(now), attempts: attemptsUsed }).from(g).where(and(eq(g.userId, user.id), gte(g.createdAt, p.since)));
+  const outOfAttempts = Number(u.attempts) >= p.attempts;
+  return { tier: p.tier, limit: p.plans, remaining: outOfAttempts ? 0 : Math.max(0, p.plans - Number(u.plans)), resetsAt: p.resetsAt };
 }
 
 /**
  * Claims one model call before it is made. Checking and inserting happen in a single statement, so
- * parallel requests can't both take the last one. Pro status is checked in the same statement.
- * Returns the ledger row id, or null if the member isn't Pro or has nothing left.
+ * parallel requests can't both take the last one. The tier is re-checked in the same statement.
+ * Returns the ledger row id, or null if nothing is left.
  */
-export async function reserveAiGeneration(userId: string, now = new Date()): Promise<string | null> {
+export async function reserveAiGeneration(user: Account, now = new Date()): Promise<string | null> {
   const id = crypto.randomUUID();
-  const { start } = monthWindow(now);
-  const usage = sql`from ${g} where ${g.userId} = ${userId} and ${g.createdAt} >= ${start.getTime()}`;
+  const p = policy(user, now);
+  const usage = sql`from ${g} where ${g.userId} = ${user.id} and ${g.createdAt} >= ${p.since.getTime()}`;
   const res = await db.run(sql`
     insert into ai_generations (id, user_id, prompt_version, outcome, latency_ms, created_at)
-    select ${id}, ${userId}, ${PROMPT_VERSION}, 'pending', 0, ${now.getTime()}
-    where exists (select 1 from users where id = ${userId} and is_pro = 1)
-      and (select ${plansUsed(now)} ${usage}) < ${AI_PLANS_PER_MONTH}
-      and (select ${attemptsUsed} ${usage}) < ${AI_ATTEMPTS_PER_MONTH}`);
+    select ${id}, ${user.id}, ${PROMPT_VERSION}, 'pending', 0, ${now.getTime()}
+    where exists (select 1 from users where id = ${user.id} and is_pro = ${user.isPro ? 1 : 0})
+      and (select ${plansUsed(now)} ${usage}) < ${p.plans}
+      and (select ${attemptsUsed} ${usage}) < ${p.attempts}`);
   return res.rowsAffected === 1 ? id : null;
 }
 

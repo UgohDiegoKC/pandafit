@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { Crown, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getAiAllowance } from "@/lib/plan/allowance";
+import { AI_LIMITS, getAiAllowance } from "@/lib/plan/allowance";
 import { getActivePlan } from "@/lib/plan/service";
 import { getExercise } from "@/lib/catalog";
 import { WEEKDAY_LONG, WEEKDAY_SHORT } from "@/lib/plan/types";
@@ -27,7 +27,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <Sparkles className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
           <div className="text-sm">
             <b>Your plan is ready.</b> Review it below — you can edit any day, swap exercises, or regenerate the whole plan.
-            {sp.fallback && <span className="block text-muted">{sp.fallback === "limit" ? "Built from our templates because you've used this month's AI plans." : "Built from our templates because the AI coach was unavailable. This didn't use up one of your AI plans."}</span>}
+            {sp.fallback && (
+              <span className="block text-muted">
+                {sp.fallback !== "limit"
+                  ? "Built from our templates because the AI coach was unavailable. This didn't use up an AI plan."
+                  : ai.tier === "pro" ? "Built from our templates because you've used this month's AI plans." : "Built from our templates because you've used your free AI plan."}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -38,13 +44,24 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <Badge tone="accent">{SOURCE[plan.source]}</Badge>
         <Badge>{plan.days.length} days / week</Badge>
         <Link href="/app/profile#training" className="ml-auto text-sm text-muted hover:text-fg">Edit answers</Link>
-        {(!ai.included || ai.remaining > 0) && <Link href="/onboarding/generating?regenerate=1" className="btn-secondary py-2"><RefreshCw size={14} aria-hidden /> Regenerate{ai.included ? " with AI" : ""}</Link>}
+        {(ai.tier === "free" || ai.remaining > 0) && <Link href="/onboarding/generating?regenerate=1" className="btn-secondary py-2"><RefreshCw size={14} aria-hidden /> Regenerate{ai.remaining > 0 ? " with AI" : ""}</Link>}
       </div>
-      <p className="text-xs text-muted">
-        {ai.included
-          ? `${ai.remaining} of ${ai.limit} AI plans left this month. Resets ${ai.resetsAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}.`
-          : `AI-built plans are part of PandaFit Pro, which is invite-only during the beta.${plan.source === "ai" ? " Regenerating replaces this AI plan with a template plan." : ""}`}
-      </p>
+      {ai.resetsAt ? (
+        <p className="text-xs text-muted">{ai.remaining} of {ai.limit} AI plans left this month. Resets {ai.resetsAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}.</p>
+      ) : ai.remaining > 0 ? (
+        <p className="text-xs text-muted">You have {ai.remaining} free AI plan to try. Regenerate to use it.</p>
+      ) : (
+        <div className="card flex items-start gap-3 p-4">
+          <Crown className="mt-0.5 shrink-0 text-accent-ink" size={18} aria-hidden />
+          <div className="text-sm">
+            <b>{plan.source === "ai" ? "This plan was your free AI plan." : "You've used your free AI plan."}</b>
+            <span className="block text-muted">
+              PandaFit Pro gives you {AI_LIMITS.pro.plans} a month, so your plan can change as you do. Pro is invite-only during the beta.
+              {plan.source === "ai" && " Regenerating now replaces this plan with a template."}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-7 gap-1.5" aria-label="Week overview">
         {WEEKDAY_SHORT.map((d, i) => (

@@ -243,7 +243,7 @@ export const passwordResetTokens = sqliteTable("password_reset_tokens", {
 
 /**
  * AI generation audit log: latency, outcome, and failure reason — no raw profile data stored.
- * Also the usage ledger for the Pro monthly allowance (src/lib/plan/allowance.ts): a "pending" row is
+ * Also the usage ledger for the AI plan allowance (src/lib/plan/allowance.ts): a "pending" row is
  * written before each model call and settled with the real outcome afterwards.
  */
 export const aiGenerations = sqliteTable("ai_generations", {
